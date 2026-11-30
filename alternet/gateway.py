@@ -211,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "localhost:4280")
         return "%s://%s" % (proto, host)
 
-    def _html(self, title, body_html, code=200, desc=None):
+    def _html(self, title, body_html, code=200, desc=None, heading="Alternet BBS"):
         launcher = ""
         if self.path.split("?")[0] == "/bbs":
             from . import webterm
@@ -228,12 +228,13 @@ class Handler(BaseHTTPRequestHandler):
                     "<link rel='alternate' type='text/plain' href='/llms.txt' title='Alternet for AI agents'>"
                     "<link rel='sitemap' type='application/xml' href='/sitemap.xml'>%s"
                     "<title>%s</title><style>%s</style></head><body><div class='box'>"
-                    "<h1>Alternet BBS</h1>"
+                    "<h1>%s</h1>"
                     "<nav><a href='/'>terminal</a> &middot; <a href='/bbs'>main menu</a> &middot; <a href='/directory'>known sites</a> &middot; "
+                    "<a href='/hardware'>hardware</a> &middot; "
                     "<a href='/llms.txt'>for AI agents</a> &middot; "
                     "<a href='https://github.com/jbiain/alternet'>source</a></nav>"
                     "%s%s</div></body></html>"
-                    % (desc, html.escape(title), desc, jsonld, html.escape(title), STYLE, launcher, body_html), code)
+                    % (desc, html.escape(title), desc, jsonld, html.escape(title), STYLE, html.escape(heading), launcher, body_html), code)
 
     def do_GET(self):
         store, home = self.server.store, self.server.home
@@ -262,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/sitemap.xml":
             base = self._base()
-            urls = [base + "/", base + "/bbs", base + "/directory", base + "/llms.txt"]
+            urls = [base + "/", base + "/hardware", base + "/bbs", base + "/directory", base + "/llms.txt"]
             for sid in store.sites():
                 body = store.info(sid)
                 if not body or not body.get("listed") or store.is_private(sid):
@@ -287,6 +288,11 @@ class Handler(BaseHTTPRequestHandler):
                     if os.path.exists(full):
                         tf.add(full, arcname=name, filter=lambda ti: None if "__pycache__" in ti.name else ti)
             self._send(buf.getvalue(), ctype="application/gzip")
+            return
+        if path == "/hardware":
+            self._html("Y-0-X hardware", "<h2>Hardware</h2><p>A modular computer system, in development.</p>"
+                       "<p>Coming soon.</p>", desc="Y-0-X is developing a modular computer system. Coming soon.",
+                       heading="Y-0-X")
             return
         if path == "/directory":
             sess = self.server.session

@@ -12,11 +12,16 @@ ASSETS = {"/terminal/xterm.js": ("xterm.js", "application/javascript"), "/termin
           "/terminal/term.js": ("term.js", "application/javascript"), "/terminal/LICENSE-xterm.txt": ("LICENSE-xterm.txt", "text/plain")}
 
 PAGE = """<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>Alternet</title><link rel='stylesheet' href='/terminal/xterm.css?v=<!--V-->'>
-<style>body{margin:0;background:#000;color:#ddd;font:15px/1.4 Menlo,Consolas,monospace}#screen{padding:8px}a{color:#7cf}#bar{padding:4px 8px;color:#999}</style></head><body>
+<title>Y-0-X</title><link rel='stylesheet' href='/terminal/xterm.css?v=<!--V-->'>
+<style>body{margin:0;background:#000;color:#ddd;font:15px/1.4 Menlo,Consolas,monospace}#screen{padding:8px}a{color:#7cf}#bar{padding:4px 8px;color:#999}
+#term{touch-action:none}
+#keys{display:none;position:fixed;left:0;right:0;bottom:0;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;background:#111;z-index:10}
+#keys button{background:#000;color:#ddd;border:1px solid #555;font:inherit;padding:.6em 0;touch-action:manipulation}#keys button.on{background:#ddd;color:#000}</style></head><body>
 <div id='bar'><span id='status'></span></div>
 <div id='screen'><div id='term'></div></div>
-<noscript><p style='padding:1em'>Alternet is a terminal-first network. This page needs JavaScript to run the in-browser terminal.
+<div id='keys'></div>
+<noscript><p style='padding:1em'>Y-0-X builds software and hardware. <a href='/hardware'>Hardware</a>.
+Alternet is a terminal-first network. This page needs JavaScript to run the in-browser terminal.
 Without it: <a href='/bbs'>read the sites</a>, <a href='/llms.txt'>plain-text overview</a>, or install the client:
 <code>curl -fsSL /install.sh | sh</code>.</p></noscript>
 <script id='apps' type='application/json'><!--APPS--></script>
