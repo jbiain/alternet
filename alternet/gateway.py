@@ -231,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
                     "<title>%s</title><style>%s</style></head><body><div class='box'>"
                     "<h1>%s</h1>"
                     "<nav><a href='/'>terminal</a> &middot; <a href='/bbs'>main menu</a> &middot; <a href='/directory'>known sites</a> &middot; "
-                    "<a href='/hardware'>hardware</a> &middot; "
+                    "<a href='/software'>software</a> &middot; <a href='/hardware'>hardware</a> &middot; <a href='/about'>about</a> &middot; "
                     "<a href='/llms.txt'>for AI agents</a> &middot; "
                     "<a href='https://github.com/jbiain/alternet'>source</a></nav>"
                     "%s%s</div></body></html>"
@@ -264,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/sitemap.xml":
             base = self._base()
-            urls = [base + "/", base + "/hardware", base + "/bbs", base + "/directory", base + "/llms.txt"]
+            urls = [base + "/", base + "/software", base + "/hardware", base + "/about", base + "/bbs", base + "/directory", base + "/llms.txt"]
             for sid in store.sites():
                 body = store.info(sid)
                 if not body or not body.get("listed") or store.is_private(sid):
@@ -293,6 +293,20 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/hardware":
             self._html("Y-0-X hardware", "<h2>Hardware</h2><p>A modular computer system, in development.</p>"
                        "<p>Coming soon.</p>", desc="Y-0-X is developing a modular computer system. Coming soon.",
+                       heading="Y-0-X")
+            return
+        if path == "/software":
+            self._html("Y-0-X software", "<h2>Software</h2><p>Alternet is our open-source, terminal-first network: signed "
+                       "sites and apps that can be copied between ordinary computers.</p>"
+                       "<p><a href='/#software'>Try it in your browser</a><br>"
+                       "<a href='https://github.com/jbiain/alternet'>Source on GitHub</a><br>"
+                       "<a href='/bbs'>Known sites</a></p>",
+                       desc="Alternet, the open-source terminal-first network from Y-0-X.", heading="Y-0-X")
+            return
+        if path == "/about":
+            self._html("About Y-0-X", "<h2>About</h2><p>Y-0-X is a new computing venture in the United Kingdom, working on "
+                       "software and hardware.</p><p>Our ambition is to develop and deliver innovative computing solutions "
+                       "across international markets.</p>", desc="Y-0-X: software and hardware, from the United Kingdom.",
                        heading="Y-0-X")
             return
         if path == "/directory":

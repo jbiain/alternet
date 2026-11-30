@@ -16,15 +16,54 @@
       selection: "rgba(0,0,0,0.25)", selectionBackground: "rgba(0,0,0,0.25)"}});
   term.open(holder); if (!touch) term.focus();
   var enc = new TextEncoder(), ws = null, mode = "menu", sel = 0, note = "", typed = "", rowItem = {}, ctrl = false, ctrlKey = null, splash = null;
-  var HARDWARE = ["A modular computer system, in development.", "Coming soon."];
-  var items = apps.map(function (a) { return {label: a.name, desc: a.desc, run: function () { connect(a.address); }}; });
-  if (items.length) items[0].head = "Alternet - a network of signed sites and apps";
-  items.push({label: "open an address...", desc: "a name, ADDRESS, ADDRESS/APP or SITE@ADDRESS", run: function () { mode = "input"; typed = ""; draw(); term.focus(); }});
-  items.push({label: "known sites", desc: "the BBS and site directory", run: function () { location.href = "/bbs"; }});
-  items.push({label: "for AI agents", desc: "plain-text description", run: function () { location.href = "/llms.txt"; }});
-  items.push({label: "run your own node", desc: "curl -fsSL " + location.origin + "/install.sh | sh", run: function () { note = "Run this in a terminal:  curl -fsSL " + location.origin + "/install.sh | sh"; draw(); }});
+  var GITHUB = "https://github.com/jbiain/alternet";
+  var PAGES = {
+    hardware: ["A modular computer system, in development.", "Coming soon."],
+    about: ["Y-0-X is a new computing venture in the United Kingdom, working on software and hardware.",
+            "Our ambition is to develop and deliver innovative computing solutions across international markets."]
+  };
+  // 5x7 pixel letters, used by the splash screen and the menu header
+  var GLYPHS = {Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+                "-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
+                "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+                X: ["10001", "10001", "01010", "00100", "01010", "10001", "10001"]};
+  var PIXELS = [0, 1, 2, 3, 4, 5, 6].map(function (y) { return "Y-0-X".split("").map(function (ch) { return GLYPHS[ch][y]; }).join("0"); });
+  // In the terminal a pixel is a black background cell (no font gaps): two cells wide when there is room.
+  function logoLine(y, wide) {
+    var px = wide ? "  " : " ";
+    return PIXELS[y].split("").map(function (on) { return on === "1" ? "\x1b[48;5;16m" + px + "\x1b[49m" : px; }).join("");
+  }
 
-  items.push({label: "hardware", head: "Hardware", desc: "modular computer system, coming soon", run: function () { mode = "page"; draw(); }});
+  function entry(label, desc, run, head) { return {label: label, desc: desc, run: run, head: head}; }
+  function link(url) { return function () { location.href = url; }; }
+  var software = apps.map(function (a) { return entry(a.name, a.desc, function () { connect(a.address); }); });
+  if (software.length) software[0].head = "Alternet - try it here";
+  software.push(
+    entry("open an address...", "a name, ADDRESS, ADDRESS/APP or SITE@ADDRESS", function () { mode = "input"; typed = ""; draw(); term.focus(); }),
+    entry("known sites", "the BBS and site directory", link("/bbs")),
+    entry("source on GitHub", GITHUB.replace("https://", ""), link(GITHUB), "Alternet - open source"),
+    entry("run your own node", "curl -fsSL " + location.origin + "/install.sh | sh", function () { note = "Run this in a terminal:  curl -fsSL " + location.origin + "/install.sh | sh"; draw(); }),
+    entry("for AI agents", "plain-text description", link("/llms.txt")),
+    entry("< back", "", function () { go("home"); }, " "));
+  var MENUS = {
+    home: [entry("software", "Alternet, our open-source terminal-first network", function () { go("software"); }),
+           entry("hardware", "a modular computer system, coming soon", function () { go("hardware"); }),
+           entry("about", "who we are", function () { go("about"); })],
+    software: software
+  };
+  var view = "home", items = MENUS.home;
+  function show(name) {
+    if (!MENUS[name] && !PAGES[name]) name = "home";
+    var from = view; view = name; note = "";
+    if (MENUS[name]) {
+      items = MENUS[name]; mode = "menu"; sel = 0;
+      if (name === "home") items.forEach(function (it, i) { if (it.label === from) sel = i; });
+    } else mode = "page";
+    if (touch) term.blur();
+    draw();
+  }
+  function go(name) { history.pushState(null, "", name === "home" ? "/" : "/#" + name); show(name); }
+  addEventListener("popstate", function () { if (mode !== "session") show(location.hash.slice(1)); });
 
   function wrap(text, width) {
     var lines = [""];
@@ -44,15 +83,21 @@
     function text(t, style) { wrap(t, inner - 4).forEach(function (l) { line("  " + l, style); }); }
     var bar = new Array(inner + 1).join("\u2500");
     row(" \u250c" + bar + "\u2510");
-    text("Y-0-X  -  software and hardware", "\x1b[1m");
+    if (view === "home" && mode !== "input") {                // the big logo greets; inner pages keep a one-line title
+      var wide = inner >= PIXELS[0].length * 2 + 4, used = PIXELS[0].length * (wide ? 2 : 1);
+      line("");
+      PIXELS.forEach(function (_, y) { row(" \u2502  " + logoLine(y, wide) + pad("", inner - used - 2) + "\u2502"); });
+      line("");
+      text("software and hardware", "\x1b[1m");
+    } else text("Y-0-X  /  " + (view === "home" ? "OPEN" : view.toUpperCase()), "\x1b[1m");
     row(" \u251c" + bar + "\u2524");
+    if (note) { line(""); text(note, "\x1b[1m"); }
     line("");
     if (mode === "input") {
       line("  Address:", "\x1b[90m"); line("  " + typed.slice(-(inner - 4)) + "_"); line("");
       text("Enter connects, Esc goes back", "\x1b[90m");
     } else if (mode === "page") {
-      line("  HARDWARE", "\x1b[1m"); line("");
-      HARDWARE.forEach(function (t) { text(t); });
+      PAGES[view].forEach(function (t, i) { if (i) line(""); text(t); });
       line(""); text(touch ? "Tap to go back" : "Enter or Esc goes back", "\x1b[90m");
     } else {
       items.forEach(function (it, i) {
@@ -67,8 +112,7 @@
       line("");
     }
     row(" \u2514" + bar + "\u2518");
-    if (note) { row(""); wrap(note, w - 1).forEach(function (l) { row(" \x1b[1m" + l + "\x1b[0m"); }); }
-    out += "\r\n \x1b[90m" + (mode !== "menu" ? "" : touch ? "tap an entry to open it" : "up/down move, Enter or click opens, 1-9 jump") + "\x1b[0m";
+    out += "\r\n \x1b[90m" + (mode !== "menu" ? "" : touch ? "tap an entry to open it" : "up/down move, Enter or click opens" + (view === "home" ? "" : ", Esc goes back")) + "\x1b[0m";
     term.write(out, function () {
       if (mode !== "menu") return;
       var top = null, bottom = null;                         // keep the selected entry on screen when the menu is taller
@@ -95,13 +139,13 @@
       var secs = (Date.now() - opened) / 1000;
       note = !got ? "Could not start that session (host unreachable, or the gateway is full). Try again."
         : secs >= 890 ? "Session timed out after a period of inactivity." : "Session ended.";
-      ws = null; mode = "menu"; status.textContent = ""; history.replaceState(null, "", "/");
-      if (touch) term.blur();
-      setCtrl(false); term.reset(); fit(); draw();
+      var ended = note;
+      ws = null; status.textContent = ""; history.replaceState(null, "", "/#software");
+      setCtrl(false); term.reset(); fit(); view = "home"; show("software"); note = ended; draw();
     };
   }
 
-  function toMenu() { mode = "menu"; note = ""; if (touch) term.blur(); draw(); }
+  function toMenu() { if (mode === "input") show(view); else go("home"); }
   function input(d) {
     if (splash) { dismiss(); return; }
     if (ctrl && d.length === 1) { var c = d.toUpperCase().charCodeAt(0); if (c >= 64 && c <= 95) d = String.fromCharCode(c - 64); setCtrl(false); }
@@ -115,6 +159,7 @@
       return;
     }
     note = "";
+    if ((d === "\x1b" || d === "q") && view !== "home") { go("home"); return; }
     if (d === "\x1b[A" || d === "\x1bOA" || d === "k") sel = (sel + items.length - 1) % items.length;
     else if (d === "\x1b[B" || d === "\x1bOB" || d === "j") sel = (sel + 1) % items.length;
     else if (/^[1-9]$/.test(d) && items[+d - 1]) sel = +d - 1;
@@ -202,12 +247,30 @@
   }
   var open = new URLSearchParams(location.search).get("open"), seen = false;
   try { seen = sessionStorage.getItem("y0x-splash") === "1"; sessionStorage.setItem("y0x-splash", "1"); } catch (e) {}
-  if (!open && !seen) {
+  if (!open && !location.hash && !seen) {
     splash = document.createElement("div");
-    splash.id = "splash"; splash.textContent = "Y-0-X";
+    splash.id = "splash";
+    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), w = PIXELS[0].length;
+    svg.setAttribute("viewBox", "0 0 " + w + " 7");
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Y-0-X");
+    svg.style.width = "min(86vw, 640px)";
+    function pixel(x, y) {
+      var r = document.createElementNS(NS, "rect");
+      r.setAttribute("x", x + 0.05); r.setAttribute("y", y + 0.05); r.setAttribute("width", 0.9); r.setAttribute("height", 0.9);
+      svg.appendChild(r); return r;
+    }
+    var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    PIXELS.forEach(function (row, y) {
+      row.split("").forEach(function (on, x) {
+        if (on !== "1") return;
+        var r = pixel(x, y);
+        if (!still) { r.style.opacity = "0"; setTimeout(function () { r.style.opacity = "1"; }, x * 24 + Math.random() * 120); }
+      });
+    });
+    splash.appendChild(svg);
     splash.addEventListener("click", dismiss);
     document.body.appendChild(splash);
-    setTimeout(dismiss, 1800);
+    setTimeout(dismiss, 2200);
   }
-  if (open) connect(open); else draw();
+  if (open) connect(open); else show(location.hash.slice(1));
 })();
