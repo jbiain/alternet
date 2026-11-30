@@ -310,9 +310,11 @@ class Handler(BaseHTTPRequestHandler):
                        desc="Alternet, the open-source terminal-first network from Y-0-X.", heading="Y-0-X")
             return
         if path == "/about":
-            self._html("About Y-0-X", "<h2>About</h2><p>Y-0-X is a new computing venture in the United Kingdom, working on "
-                       "software and hardware.</p><p>Our ambition is to develop and deliver innovative computing solutions "
-                       "across international markets.</p>", desc="Y-0-X: software and hardware, from the United Kingdom.",
+            self._html("About Y-0-X", "<h2>About</h2><p><b>Computers you own, networks you control.</b></p>"
+                       "<p>Y-0-X is a UK limited company, registered as Y-O-X, working on software and hardware.</p><p>Our ambition is to develop and deliver innovative computing solutions "
+                       "across international markets.</p>"
+                       "<p>Contact: <a href='mailto:we@y-0-x.com'>we@y-0-x.com</a></p>",
+                       desc="Y-0-X: computers you own, networks you control. A UK company.",
                        heading="Y-0-X")
             return
         if path == "/directory":

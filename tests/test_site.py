@@ -132,7 +132,7 @@ class GatewayTests(unittest.TestCase):
                 r = conn.getresponse()
                 self.assertEqual(r.status, 200)
                 self.assertIn("modular computer system", r.read().decode())
-                for page, needle in (("/software", "github.com/jbiain/alternet"), ("/about", "United Kingdom")):
+                for page, needle in (("/software", "github.com/jbiain/alternet"), ("/about", "we@y-0-x.com")):
                     conn.request("GET", page)
                     r = conn.getresponse()
                     self.assertEqual(r.status, 200)

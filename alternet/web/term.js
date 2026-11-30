@@ -19,8 +19,10 @@
   var GITHUB = "https://github.com/jbiain/alternet";
   var PAGES = {
     hardware: ["A modular computer system, in development.", "Coming soon."],
-    about: ["Y-0-X is a new computing venture in the United Kingdom, working on software and hardware.",
-            "Our ambition is to develop and deliver innovative computing solutions across international markets."]
+    about: ["Computers you own, networks you control.",
+            "Y-0-X is a UK limited company, registered as Y-O-X, working on software and hardware.",
+            "Our ambition is to develop and deliver innovative computing solutions across international markets.",
+            "Contact: we@y-0-x.com"]
   };
   function entry(label, desc, run, head) { return {label: label, desc: desc, run: run, head: head}; }
   function link(url) { return function () { location.href = url; }; }
@@ -36,7 +38,8 @@
   var MENUS = {
     home: [entry("software", "Alternet, our open-source terminal-first network", function () { go("software"); }),
            entry("hardware", "a modular computer system, coming soon", function () { go("hardware"); }),
-           entry("about", "who we are", function () { go("about"); })],
+           entry("about", "who we are", function () { go("about"); }),
+           entry("contact", "we@y-0-x.com", link("mailto:we@y-0-x.com"))],
     software: software
   };
   var view = "home", items = MENUS.home;
@@ -71,7 +74,8 @@
     function text(t, style) { wrap(t, inner - 4).forEach(function (l) { line("  " + l, style); }); }
     var bar = new Array(inner + 1).join("\u2500");
     row(" \u250c" + bar + "\u2510");
-    text(view === "home" ? "Y-0-X  -  software and hardware" : "Y-0-X  /  " + view.toUpperCase(), "\x1b[1m");
+    text(view === "home" ? "Y-0-X" : "Y-0-X  /  " + view.toUpperCase(), "\x1b[1m");
+    if (view === "home") text("Computers you own, networks you control.");
     row(" \u251c" + bar + "\u2524");
     if (note) { line(""); text(note, "\x1b[1m"); }
     line("");
