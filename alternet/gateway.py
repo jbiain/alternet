@@ -246,6 +246,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         store, home = self.server.store, self.server.home
         path, _, query = self.path.partition("?")
+        if path == "/lab" or path.startswith("/lab/"):
+            from . import lab
+            if lab.handle_get(self, path):
+                return
         if path == "/terminal" or path.startswith("/terminal/") or (path == "/" and "site=" not in query):
             from . import webterm
             if webterm.handle_get(self, "/terminal" if path == "/" else path, query):

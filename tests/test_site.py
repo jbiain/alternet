@@ -414,6 +414,40 @@ class WebTermTests(unittest.TestCase):
         self.assertEqual(f[:4], b"\x82\x7e\x00\xc8")
 
 
+class LabTests(unittest.TestCase):
+    def test_off_by_default_and_confined(self):
+        import http.client, tempfile, threading
+        from alternet import gateway
+        from alternet.home import Home
+        with tempfile.TemporaryDirectory() as d:
+            h = Home(d)
+            h.init(auto=False, standalone=True)
+            srv = gateway.serve(h, port=0, with_network=False)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                def get(path, headers={}):
+                    c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+                    c.request("GET", path, headers=headers)
+                    r = c.getresponse()
+                    return r.status, dict(r.getheaders()), r.read()
+                self.assertEqual(get("/lab/")[0], 404)                          # not installed
+                os.mkdir(os.path.join(d, "lab"))
+                for n, data in (("index.html", b"<p>lab</p>"), ("blob", b"0123456789"), (".secret", b"x")):
+                    with open(os.path.join(d, "lab", n), "wb") as f:
+                        f.write(data)
+                status, headers, body = get("/lab/")
+                self.assertEqual((status, body), (200, b"<p>lab</p>"))
+                self.assertIn("wasm-unsafe-eval", headers["Content-Security-Policy"])
+                self.assertEqual(get("/lab/blob", {"Range": "bytes=2-4"})[::2], (206, b"234"))
+                self.assertEqual(get("/lab/blob", {"If-None-Match": get("/lab/blob")[1]["ETag"]})[0], 304)
+                for bad in ("/lab/.secret", "/lab/../owner.key", "/lab/%2e%2e/owner.key", "/lab//etc/passwd"):
+                    self.assertNotEqual(get(bad)[0], 200, bad)
+                self.assertEqual(get("/lab/relay")[0], 403)                     # not a same-origin websocket
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()
 
