@@ -10,9 +10,12 @@
   }
   size();
   var holder = document.getElementById("term");
-  var term = new Terminal({cols: cols, rows: rows, cursorBlink: true, fontFamily: "Menlo, Consolas, monospace", fontSize: font, scrollback: 2000});
+  var term = new Terminal({cols: cols, rows: rows, cursorBlink: true, fontFamily: "Menlo, Consolas, monospace", fontSize: font, scrollback: 2000,
+    // black on white; apps that pick their own colors stay readable through the contrast floor
+    minimumContrastRatio: 4.5, theme: {background: "#ffffff", foreground: "#000000", cursor: "#000000", cursorAccent: "#ffffff",
+      selection: "rgba(0,0,0,0.25)", selectionBackground: "rgba(0,0,0,0.25)"}});
   term.open(holder); if (!touch) term.focus();
-  var enc = new TextEncoder(), ws = null, mode = "menu", sel = 0, note = "", typed = "", rowItem = {}, ctrl = false, ctrlKey = null;
+  var enc = new TextEncoder(), ws = null, mode = "menu", sel = 0, note = "", typed = "", rowItem = {}, ctrl = false, ctrlKey = null, splash = null;
   var HARDWARE = ["A modular computer system, in development.", "Coming soon."];
   var items = apps.map(function (a) { return {label: a.name, desc: a.desc, run: function () { connect(a.address); }}; });
   if (items.length) items[0].head = "Alternet - a network of signed sites and apps";
@@ -45,27 +48,27 @@
     row(" \u251c" + bar + "\u2524");
     line("");
     if (mode === "input") {
-      line("  Address:", "\x1b[2m"); line("  " + typed.slice(-(inner - 4)) + "_"); line("");
-      text("Enter connects, Esc goes back", "\x1b[2m");
+      line("  Address:", "\x1b[90m"); line("  " + typed.slice(-(inner - 4)) + "_"); line("");
+      text("Enter connects, Esc goes back", "\x1b[90m");
     } else if (mode === "page") {
       line("  HARDWARE", "\x1b[1m"); line("");
       HARDWARE.forEach(function (t) { text(t); });
-      line(""); text(touch ? "Tap to go back" : "Enter or Esc goes back", "\x1b[2m");
+      line(""); text(touch ? "Tap to go back" : "Enter or Esc goes back", "\x1b[90m");
     } else {
       items.forEach(function (it, i) {
-        if (it.head) { if (i) line(""); text(it.head, "\x1b[2m"); }
-        var on = i === sel, style = on ? "\x1b[7m" : "", mark = on ? " > " : "   ";
+        if (it.head) { if (i) line(""); text(it.head, "\x1b[90m"); }
+        var on = i === sel, style = on ? "\x1b[48;5;16;38;5;231m" : "", mark = on ? " > " : "   ";
         rowItem[n] = i;
         if (narrow) {
           line(mark + it.label, style);
-          if (it.desc) wrap(it.desc, inner - 6).forEach(function (l) { rowItem[n] = i; line("     " + l, on ? style : "\x1b[2m"); });
+          if (it.desc) wrap(it.desc, inner - 6).forEach(function (l) { rowItem[n] = i; line("     " + l, on ? style : "\x1b[90m"); });
         } else line(mark + pad(it.label, 20) + it.desc.slice(0, inner - 24), style);
       });
       line("");
     }
     row(" \u2514" + bar + "\u2518");
-    if (note) { row(""); wrap(note, w - 1).forEach(function (l) { row(" \x1b[33m" + l + "\x1b[0m"); }); }
-    out += "\r\n \x1b[2m" + (mode !== "menu" ? "" : touch ? "tap an entry to open it" : "up/down move, Enter or click opens, 1-9 jump") + "\x1b[0m";
+    if (note) { row(""); wrap(note, w - 1).forEach(function (l) { row(" \x1b[1m" + l + "\x1b[0m"); }); }
+    out += "\r\n \x1b[90m" + (mode !== "menu" ? "" : touch ? "tap an entry to open it" : "up/down move, Enter or click opens, 1-9 jump") + "\x1b[0m";
     term.write(out, function () {
       if (mode !== "menu") return;
       var top = null, bottom = null;                         // keep the selected entry on screen when the menu is taller
@@ -100,6 +103,7 @@
 
   function toMenu() { mode = "menu"; note = ""; if (touch) term.blur(); draw(); }
   function input(d) {
+    if (splash) { dismiss(); return; }
     if (ctrl && d.length === 1) { var c = d.toUpperCase().charCodeAt(0); if (c >= 64 && c <= 95) d = String.fromCharCode(c - 64); setCtrl(false); }
     if (mode === "session") { if (ws && ws.readyState === 1) ws.send(enc.encode(d)); return; }
     if (mode === "page") { if (d === "\r" || d === " " || d === "\x1b" || d === "q") toMenu(); return; }
@@ -189,6 +193,21 @@
     width = innerWidth; fit(); draw();
   });
 
-  var open = new URLSearchParams(location.search).get("open");
+  // Splash screen: shown on the first arrival in this tab, gone after a moment or on any key or tap.
+  function dismiss() {
+    if (!splash) return;
+    var el = splash; splash = null;
+    el.style.opacity = "0";
+    setTimeout(function () { el.remove(); }, 400);
+  }
+  var open = new URLSearchParams(location.search).get("open"), seen = false;
+  try { seen = sessionStorage.getItem("y0x-splash") === "1"; sessionStorage.setItem("y0x-splash", "1"); } catch (e) {}
+  if (!open && !seen) {
+    splash = document.createElement("div");
+    splash.id = "splash"; splash.textContent = "Y-0-X";
+    splash.addEventListener("click", dismiss);
+    document.body.appendChild(splash);
+    setTimeout(dismiss, 1800);
+  }
   if (open) connect(open); else draw();
 })();

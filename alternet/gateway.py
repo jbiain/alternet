@@ -154,23 +154,24 @@ def _render_md(text, sid):
 
 
 STYLE = """
-body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#000;color:#ddd;margin:0;padding:1.5em .75em}
+body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#fff;color:#000;margin:0;padding:1.5em .75em}
 .box{max-width:44em;margin:0 auto;border:1px solid #555;padding:0 1.25em 1.25em}
 h1{text-align:center;letter-spacing:.15em;text-transform:uppercase;border-bottom:1px solid #555;
    padding:.75em 0;margin:0 -1.25em 1em;font-size:1em}
 h2{font-size:1em;border-bottom:1px dashed #444;padding-bottom:.3em}
-a{color:#9fd3ff}
-.id{color:#777;font-size:.85em}
-pre{background:#111;padding:.6em;overflow-x:auto;border:1px solid #333}
+a{color:#0645ad}
+.id{color:#555;font-size:.85em}
+pre{background:#f4f4f4;padding:.6em;overflow-x:auto;border:1px solid #bbb}
 nav{margin-bottom:1.25em;font-size:.85em}
-nav a{color:#9fd3ff;text-decoration:none}
-input,button{font-family:inherit;background:#111;color:#ddd;border:1px solid #555;padding:.3em .5em}
+nav a{color:#0645ad;text-decoration:none}
+input,button{font-family:inherit;background:#fff;color:#000;border:1px solid #555;padding:.3em .5em}
 button{cursor:pointer}
-.menu-item{display:block;padding:.35em .5em;text-decoration:none;color:#ddd;border-bottom:1px dotted #333}
-.menu-item:hover{background:#ddd;color:#000}
-.menu-item .desc{color:#888;float:right}
-.menu-item:hover .desc{color:#333}
-.foot{margin-top:1.5em;padding-top:.75em;border-top:1px solid #555;font-size:.8em;color:#888}
+input{max-width:100%;box-sizing:border-box}
+.menu-item{display:block;padding:.35em .5em;text-decoration:none;color:#000;border-bottom:1px dotted #bbb}
+.menu-item:hover{background:#000;color:#fff}
+.menu-item .desc{color:#555;float:right}
+.menu-item:hover .desc{color:#ddd}
+.foot{margin-top:1.5em;padding-top:.75em;border-top:1px solid #555;font-size:.8em;color:#555}
 .apps{border:1px solid currentColor;padding:.4em 1em;margin:1em 0}.apps ul{margin:.3em 0}
 """
 

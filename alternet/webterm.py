@@ -13,10 +13,11 @@ ASSETS = {"/terminal/xterm.js": ("xterm.js", "application/javascript"), "/termin
 
 PAGE = """<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
 <title>Y-0-X</title><link rel='stylesheet' href='/terminal/xterm.css?v=<!--V-->'>
-<style>body{margin:0;background:#000;color:#ddd;font:15px/1.4 Menlo,Consolas,monospace}#screen{padding:8px}a{color:#7cf}#bar{padding:4px 8px;color:#999}
+<style>body{margin:0;background:#fff;color:#000;font:15px/1.4 Menlo,Consolas,monospace}#screen{padding:8px}a{color:#0645ad}#bar{padding:4px 8px;color:#555}
+#splash{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#fff;color:#000;font-size:clamp(40px,12vw,96px);font-weight:bold;letter-spacing:.12em;cursor:pointer;transition:opacity .4s}
 #term{touch-action:none}
-#keys{display:none;position:fixed;left:0;right:0;bottom:0;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;background:#111;z-index:10}
-#keys button{background:#000;color:#ddd;border:1px solid #555;font:inherit;padding:.6em 0;touch-action:manipulation}#keys button.on{background:#ddd;color:#000}</style></head><body>
+#keys{display:none;position:fixed;left:0;right:0;bottom:0;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;background:#eee;z-index:10}
+#keys button{background:#fff;color:#000;border:1px solid #555;font:inherit;padding:.6em 0;touch-action:manipulation}#keys button.on{background:#000;color:#fff}</style></head><body>
 <div id='bar'><span id='status'></span></div>
 <div id='screen'><div id='term'></div></div>
 <div id='keys'></div>
