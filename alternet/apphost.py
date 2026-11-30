@@ -1031,6 +1031,7 @@ def connect(home, ref, timeout=30, retries=3):
             state["mode"] = "stream"
             state["pre"] = b""
             emit(pre)
+            got.set()                                      # ordinary app: start forwarding keys now
 
     buf = RNS.Buffer.create_bidirectional_buffer(0, 0, link.get_channel(), on_ready)
     size = sh.get_terminal_size(fallback=(80, 24))
@@ -1109,7 +1110,7 @@ def connect(home, ref, timeout=30, retries=3):
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     try:
-        tty.setraw(fd)
+        tty.setraw(fd, termios.TCSADRAIN)                  # keep what was typed ahead (the default flushes it)
         while link.status == RNS.Link.ACTIVE:
             if select.select([fd], [], [], 0.2)[0]:
                 data = os.read(fd, 1024)
