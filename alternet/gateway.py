@@ -311,9 +311,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/about":
             self._html("About Y-0-X", "<h2>About</h2><p><b>Computers you own, networks you control.</b></p>"
-                       "<p>Y-0-X is a UK limited company, registered as Y-O-X, working on software and hardware.</p><p>Our ambition is to develop and deliver innovative computing solutions "
+                       "<p>Y-0-X is a UK company working on software and hardware.</p><p>Our ambition is to develop and deliver innovative computing solutions "
                        "across international markets.</p>"
-                       "<p>Contact: <a href='mailto:we@y-0-x.com'>we@y-0-x.com</a></p>",
+                       "<p>Contact: <a href='mailto:we@y-0-x.com'>we@y-0-x.com</a></p>"
+                       "<p class='foot'>Y-O-X LTD, registered in England and Wales, company number 16012843.<br>"
+                       "Registered office: 4th Floor, 100 Fenchurch Street, London, England, EC3M 5JD.</p>",
                        desc="Y-0-X: computers you own, networks you control. A UK company.",
                        heading="Y-0-X")
             return

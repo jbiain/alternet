@@ -20,9 +20,11 @@
   var PAGES = {
     hardware: ["A modular computer system, in development.", "Coming soon."],
     about: ["Computers you own, networks you control.",
-            "Y-0-X is a UK limited company, registered as Y-O-X, working on software and hardware.",
+            "Y-0-X is a UK company working on software and hardware.",
             "Our ambition is to develop and deliver innovative computing solutions across international markets.",
-            "Contact: we@y-0-x.com"]
+            "Contact: we@y-0-x.com",
+            "Y-O-X LTD, registered in England and Wales, company number 16012843.",
+            "Registered office: 4th Floor, 100 Fenchurch Street, London, England, EC3M 5JD."]
   };
   function entry(label, desc, run, head) { return {label: label, desc: desc, run: run, head: head}; }
   function link(url) { return function () { location.href = url; }; }
