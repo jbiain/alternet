@@ -2,7 +2,7 @@
 browser. Off unless <home>/lab/ exists (its files are not part of this repository). Its only network route is a
 WebSocket piped to this machine's Alternet relay, so it cannot be used to reach anything else."""
 import base64, hashlib, os, re, select, socket, threading, time
-from .webterm import GUID, _frame, _parse
+from .webterm import GUID, _frame, _parse, apps_json
 
 RELAY = ("127.0.0.1", 4242)
 MAX_PIPES, MAX_PER_CLIENT, MAX_SECONDS, IDLE_SECONDS, MAX_BYTES = 6, 2, 3600, 900, 20 * 1000 * 1000
@@ -36,6 +36,16 @@ def handle_get(h, path):
         _relay(h)
         return True
     name = path[len("/lab/"):] or "index.html"
+    if name == "apps.json":                                # the same launcher list as the main page
+        data = apps_json(h.server.home).encode()
+        h.send_response(200)
+        for k, v in (("Content-Type", "application/json"), ("Content-Length", str(len(data))), ("Cache-Control", "no-store"),
+                     ("X-Robots-Tag", "noindex, nofollow")):
+            h.send_header(k, v)
+        h.end_headers()
+        if not getattr(h, "_head_only", False):
+            h.wfile.write(data)
+        return True
     full = os.path.realpath(os.path.join(root, name))
     if not SAFE.match(name) or not full.startswith(os.path.realpath(root) + os.sep) or not os.path.isfile(full):
         return False

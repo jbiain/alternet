@@ -442,6 +442,7 @@ class LabTests(unittest.TestCase):
                 self.assertEqual(get("/lab/blob", {"If-None-Match": get("/lab/blob")[1]["ETag"]})[0], 304)
                 for bad in ("/lab/.secret", "/lab/../owner.key", "/lab/%2e%2e/owner.key", "/lab//etc/passwd"):
                     self.assertNotEqual(get(bad)[0], 200, bad)
+                self.assertEqual(get("/lab/apps.json")[::2], (200, b"[]"))
                 self.assertEqual(get("/lab/relay")[0], 403)                     # not a same-origin websocket
             finally:
                 srv.shutdown()
