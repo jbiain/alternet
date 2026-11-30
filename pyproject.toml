@@ -8,7 +8,8 @@ version = "0.1.0"
 description = "Alternet Core 0.1: signed, content-addressed text sites replicated between nodes"
 readme = "README.md"
 requires-python = ">=3.9"
-dependencies = ["rns>=1.5"]
+# rns 1.6.1 breaks fetching between nodes (examples/private_site.py and three_nodes.py fail; 1.6.0 passes)
+dependencies = ["rns>=1.5,<1.6.1"]
 
 [project.optional-dependencies]
 fast-crypto = ["cryptography>=3.4"]

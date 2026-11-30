@@ -14,10 +14,17 @@ ASSETS = {"/terminal/xterm.js": ("xterm.js", "application/javascript"), "/termin
 PAGE = """<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
 <title>Y-0-X</title><link rel='stylesheet' href='/terminal/xterm.css?v=<!--V-->'>
 <style>body{margin:0;background:#fff;color:#000;font:15px/1.4 Menlo,Consolas,monospace}#screen{padding:8px}a{color:#0645ad}#bar{padding:4px 8px;color:#555}
-#splash{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#fff;color:#000;cursor:pointer;transition:opacity .4s}
+#splash{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#fff;color:#000;font-size:clamp(40px,12vw,96px);font-weight:bold;letter-spacing:.12em;cursor:pointer;transition:opacity .4s}
 #term{touch-action:none}
 #keys{display:none;position:fixed;left:0;right:0;bottom:0;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;background:#eee;z-index:10}
-#keys button{background:#fff;color:#000;border:1px solid #555;font:inherit;padding:.6em 0;touch-action:manipulation}#keys button.on{background:#000;color:#fff}</style></head><body>
+#keys button{background:#fff;color:#000;border:1px solid #555;font:inherit;padding:.6em 0;touch-action:manipulation}#keys button.on{background:#000;color:#fff}
+/* CRT screen: scanlines, an RGB phosphor mask, soft colour fringes on the text and darker edges */
+body{text-shadow:.6px 0 rgba(255,0,90,.45),-.6px 0 rgba(0,150,255,.45),0 0 1px rgba(0,0,0,.5)}
+body::after{content:"";position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:30;
+background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,.10) 2px,rgba(0,0,0,.10) 3px),
+repeating-linear-gradient(to right,rgba(255,0,0,.045) 0,rgba(255,0,0,.045) 1px,rgba(0,255,0,.03) 1px,rgba(0,255,0,.03) 2px,rgba(0,0,255,.045) 2px,rgba(0,0,255,.045) 3px)}
+body::before{content:"";position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:31;box-shadow:inset 0 0 90px rgba(0,0,0,.2)}
+</style></head><body>
 <div id='bar'><span id='status'></span></div>
 <div id='screen'><div id='term'></div></div>
 <div id='keys'></div>
