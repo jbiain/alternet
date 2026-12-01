@@ -110,6 +110,7 @@ def page_html(home):
     """The terminal page for this gate. Configured text goes in HTML-escaped, or as JSON data that cannot leave its
     element; the page has no inline executable script."""
     conf = siteconf.load(home)
+    conf["lab"] = os.path.isdir(os.path.join(home.path, "lab"))     # show the browser lab only where it is installed
     parts = {"APPS": apps_json(home), "SITE": json.dumps(conf).replace("<", "\\u003c"), "V": _version(),
              "TITLE": html.escape(conf["name"]), "INTRO": html.escape(conf["intro"]),
              "ABOUT": html.escape(conf["about_link"] or "about"),

@@ -30,10 +30,12 @@
   software.push(
     entry("open an address...", "a name, ADDRESS, ADDRESS/APP or SITE@ADDRESS", function () { mode = "input"; typed = ""; draw(); term.focus(); }),
     entry("known sites", "the BBS and site directory", link("/bbs")),
+    SITE.lab ? entry("browser lab", "a Linux computer in this page, joined to the network", link("/lab/")) : null,
     entry("source on GitHub", GITHUB.replace("https://", ""), link(GITHUB), "Alternet - open source"),
     entry("run your own node", "curl -fsSL " + location.origin + "/install.sh | sh", function () { note = "Run this in a terminal:  curl -fsSL " + location.origin + "/install.sh | sh"; draw(); }),
     entry("for AI agents", "plain-text description", link("/llms.txt")),
     entry("< back", "", function () { go("home"); }, " "));
+  software = software.filter(Boolean);
   var MENUS = {
     home: [entry("software", SITE.software_blurb || "", function () { go("software"); })],
     software: software
