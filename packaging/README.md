@@ -40,7 +40,8 @@ python3 packaging/smoke_test.py packaging/build/pyinstaller/alternet
 ## Install: macOS
 
 1. Open the `.dmg` and drag **Alternet** to **Applications**.
-2. Open it. The app is **not signed with an Apple Developer ID and not notarised**, so Gatekeeper refuses the first
+2. Open it. A **signed and notarised** release (Developer ID) opens normally; macOS may ask once to confirm
+   that it was downloaded from the internet. An **unsigned** build (such as a CI artifact) is refused the first
    time, saying Apple could not verify it. On macOS 15 and later: open **System Settings > Privacy & Security**,
    scroll to **Security**, click **Open Anyway**, then open the app again and confirm. On older versions,
    Control-click the app and choose **Open**. Only do this for a copy from a source you trust; compare its
@@ -50,6 +51,33 @@ python3 packaging/smoke_test.py packaging/build/pyinstaller/alternet
 Command line: `/Applications/Alternet.app/Contents/MacOS/alternet --help`.
 
 Removing the app leaves your keys and sites in `~/.alternet`.
+
+## Signing and notarising a macOS release
+
+CI builds an unsigned `.dmg`. On a Mac with the Developer ID Application certificate in the login keychain,
+`packaging/macos/sign_dmg.sh` turns it into a signed one:
+
+```sh
+packaging/macos/sign_dmg.sh Alternet-VERSION-macos-ARCH.dmg Alternet-signed.dmg
+```
+
+It mounts the input read-only (no Finder window), signs every Mach-O file in the app inside-out with the hardened
+runtime and a secure timestamp, then the main executable and the app, verifies them (`codesign --verify --deep
+--strict`, `spctl`), builds a new compressed `.dmg` laid out like `build.py`'s, and signs that. No entitlements are
+needed: the hardened runtime does not break Python, cryptography, curses, pty or Reticulum (checked with
+`smoke_test.py` on the signed app). The identity is `Developer ID Application: Y-O-X LTD (5CZ65SAG5A)` unless
+`ALTERNET_SIGN_IDENTITY` is set. macOS may ask to let `codesign` use the private key; choose Always Allow.
+
+Until notarised, `spctl` says "Unnotarized Developer ID" and Gatekeeper still refuses the app. Notarise once with
+a stored credential (the password goes into the keychain, never into a file):
+
+```sh
+xcrun notarytool store-credentials alternet-notary --apple-id YOU --team-id 5CZ65SAG5A   # asks for an app-specific password
+packaging/macos/sign_dmg.sh Alternet-VERSION-macos-ARCH.dmg Alternet-signed.dmg --notarize alternet-notary
+```
+
+That uploads the `.dmg` to Apple, waits for the verdict, then staples the ticket (`stapler staple`/`validate`) so
+the app opens offline. Publish the new `.dmg` and its `shasum -a 256`.
 
 ## Install: Linux
 

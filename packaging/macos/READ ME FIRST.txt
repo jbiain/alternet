@@ -1,9 +1,10 @@
 Alternet for macOS
 
 1. Drag Alternet to the Applications folder.
-2. Open it from Applications. This build is not signed or notarised by Apple, so the first time macOS refuses.
-   Open System Settings > Privacy & Security, scroll to Security, click "Open Anyway" next to Alternet,
-   and open the app again. Do this only if you got this file from a source you trust.
+2. Open it from Applications. A signed and notarised release opens normally (macOS may ask once to confirm).
+   An unsigned build is refused the first time: open System Settings > Privacy & Security, scroll to Security,
+   click "Open Anyway" next to Alternet, and open the app again. Do this only if you got this file from a
+   source you trust.
 3. A Terminal window opens with a numbered menu.
 
 For the command line: /Applications/Alternet.app/Contents/MacOS/alternet --help

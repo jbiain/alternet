@@ -280,8 +280,10 @@ Not legal advice; none of this has been reviewed.
 - `/lab/` sends every visitor the Linux kernel and BusyBox (**GPL-2.0**), unkernel (GPL-2.0-or-later and MIT), Alpine
   Linux packages (various licences, several GPL), Python, `cryptography`, Reticulum, xterm.js and Alternet. **Serving
   them makes you their distributor**, with each licence's duties, including GPL-2.0's duty to provide the corresponding
-  source. A link to someone else's repository may not be enough. See
-  [browser-node/README.md](../browser-node/README.md).
+  source. A link to someone else's repository may not be enough. Y-0-X hosts the source of what it serves and a written
+  offer at <https://y-0-x.com/lab/source/>; you need your own copy of the files and notice for your gate (template:
+  [browser-node/NOTICES-template.md](../browser-node/NOTICES-template.md); duties: [022](022-licence-duties.md)). See
+  also [browser-node/README.md](../browser-node/README.md).
 
 ## What was tested
 
