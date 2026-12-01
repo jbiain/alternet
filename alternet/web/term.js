@@ -10,7 +10,7 @@
   }
   size();
   var holder = document.getElementById("term");
-  var term = new Terminal({cols: cols, rows: rows, cursorBlink: true, fontFamily: "Menlo, Consolas, monospace", fontSize: font, scrollback: 2000,
+  var term = new Terminal({cols: cols, rows: rows, cursorBlink: true, fontFamily: "Menlo, Consolas, monospace", fontSize: font, fontWeight: "bold", scrollback: 2000,
     // black on white; apps that pick their own colors stay readable through the contrast floor
     minimumContrastRatio: 4.5, theme: {background: "#ffffff", foreground: "#000000", cursor: "#000000", cursorAccent: "#ffffff",
       selection: "rgba(0,0,0,0.25)", selectionBackground: "rgba(0,0,0,0.25)"}});

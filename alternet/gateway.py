@@ -154,7 +154,7 @@ def _render_md(text, sid):
 
 
 STYLE = """
-body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#fff;color:#000;margin:0;padding:1.5em .75em}
+body{font-weight:bold;font-family:ui-monospace,Menlo,Consolas,monospace;background:#fff;color:#000;margin:0;padding:1.5em .75em}
 .box{max-width:44em;margin:0 auto;border:1px solid #555;padding:0 1.25em 1.25em}
 h1{text-align:center;letter-spacing:.15em;text-transform:uppercase;border-bottom:1px solid #555;
    padding:.75em 0;margin:0 -1.25em 1em;font-size:1em}
@@ -173,12 +173,11 @@ input{max-width:100%;box-sizing:border-box}
 .menu-item:hover .desc{color:#ddd}
 .foot{margin-top:1.5em;padding-top:.75em;border-top:1px solid #555;font-size:.8em;color:#555}
 .apps{border:1px solid currentColor;padding:.4em 1em;margin:1em 0}.apps ul{margin:.3em 0}
-/* CRT screen: scanlines, an RGB phosphor mask, soft colour fringes on the text and darker edges */
-body{text-shadow:.6px 0 rgba(255,0,90,.45),-.6px 0 rgba(0,150,255,.45),0 0 1px rgba(0,0,0,.5)}
+/* Pixel screen: a fine white grid, both ways. It is invisible on the white background and cuts the dark
+parts (text, lines, highlight bars) into small square pixels. */
 body::after{content:"";position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:30;
-background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,.10) 2px,rgba(0,0,0,.10) 3px),
-repeating-linear-gradient(to right,rgba(255,0,0,.045) 0,rgba(255,0,0,.045) 1px,rgba(0,255,0,.03) 1px,rgba(0,255,0,.03) 2px,rgba(0,0,255,.045) 2px,rgba(0,0,255,.045) 3px)}
-body::before{content:"";position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:31;box-shadow:inset 0 0 90px rgba(0,0,0,.2)}
+background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(255,255,255,.34) 2px,rgba(255,255,255,.34) 3px),
+repeating-linear-gradient(to right,transparent 0,transparent 2px,rgba(255,255,255,.34) 2px,rgba(255,255,255,.34) 3px)}
 """
 
 
