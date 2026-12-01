@@ -1,5 +1,7 @@
 # Runs inside the in-browser Linux. The machine is saved while this waits for its first choice (no keys exist yet).
 # The page sends "open ADDRESS" or "shell"; when that ends, a hidden marker tells the page to show its menu again.
+# 178.128.165.25:4242 below is only a label. The guest has no real network: the page turns that connection into a
+# WebSocket to whichever server sent it, and that server (alternet/lab.py) pipes it to its own local relay.
 import os, sys, random, shutil, signal, subprocess, termios
 import RNS, alternet.cli, alternet.apphost, alternet.net
 from alternet.home import Home

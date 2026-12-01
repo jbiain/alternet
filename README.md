@@ -1,55 +1,106 @@
-# Alternet Core 0.1
+# Alternet
 
-A terminal-first network of **signed, content-addressed text sites and terminal apps**, replicated between
-ordinary computers with no central server. Alternet is a [Y-0-X](https://y-0-x.com/) project.
+**Alternet is its own network. Gates let the internet in, and anyone can run one.**
 
-## Try it
+Computers running Alternet publish signed text sites and terminal apps and copy them to one another. This is not the
+web: nodes talk over [Reticulum](https://reticulum.network/), directly on a local network or across the internet
+through relays. A web browser gets in through a gate.
 
-| Where | What runs where | Install |
+| Role | What it does | Guide |
 |---|---|---|
-| [y-0-x.com](https://y-0-x.com/) | the gateway runs the client; your browser is the screen | nothing |
-| [y-0-x.com/lab](https://y-0-x.com/lab/) (experimental) | **the client runs in your browser**, on a Linux kernel compiled to WebAssembly | nothing, about 43 MB download |
-| your own computer | a full node: publish, serve, pin, host apps | `curl -fsSL https://y-0-x.com/install.sh \| sh` |
+| **Node** | holds your keys; publishes, reads, keeps copies, hosts apps | [join the network](docs/019-join-the-network.md) |
+| **Relay** | passes traffic between nodes that cannot reach each other directly | [run a relay](docs/021-run-a-relay.md) |
+| **Gate** | a web server that shows the network to ordinary browsers | [run a gate](docs/020-run-a-gate.md) |
 
-## New: your own node in a browser tab
+[y-0-x.com](https://y-0-x.com/) is **one gate**, run by the company Y-0-X. Y-0-X also runs the relay and starting page
+the program uses by default. You can use others instead.
 
-- **Your keys are made on your device.** On the ordinary web terminal the gateway operator can see your session. In
-  the lab the server only forwards encrypted traffic to the relay.
-- **Nothing to install**, on a computer or a phone: the same `alternet open` client as on the command line.
-- **Lighter on the server:** a visitor needs a network pipe, not a client process on the gateway.
-- **A local Linux shell** with about 300 commands and Python.
+Status: **prototype**, version 0.1, macOS and Linux (no Windows).
 
-Know the limits: the page is code our server sends you, so you trust it; the server still sees when you connect and how
-much you send, and an app's host sees what you do in that app; it works only online, through our relay; it needs a few
-hundred MB of memory; your identity is lost when you reload. Details and pending work:
-[docs/018-browser-node.md](docs/018-browser-node.md). Source and build: [browser-node/](browser-node/).
+## What is good
 
-Status: prototype. Reticulum is used only as the network carrier; the signing, content addressing, store
-and bundles (`alternet/site.py`) have no network dependency.
+- **Sites are signed and content-addressed.** A reader checks the signature and every block, so a relay or a copy
+  does not have to be trusted for content.
+- **Copies keep a site alive.** Another node can keep it and serve it while the publisher is offline, or you can carry
+  it on a USB stick.
+- **No accounts and no name registry.** Your key is your identity.
+- **Ordinary computers are enough.** Python, with one direct dependency, Reticulum (which brings `cryptography` and
+  `pyserial`). The signing, store and bundle code (`alternet/site.py`) does not depend on the network layer.
+- **Anyone can run a relay or a gate**, from the command line or the guided menu.
+- **Browser access two ways:** the gate runs the client for you, or (experimental) the client runs
+  [inside your browser](docs/018-browser-node.md).
 
-## What it does (and does not)
+## Limitations
 
-Does: sign a directory of `.txt`/`.md` pages; announce it; let other nodes fetch it over an encrypted
-link, verify every block and the signature, store it, serve it onward, and keep it updated; export and
-import a site as one file for USB/SD; serve sites to browsers through a gateway; host sandboxed terminal apps; sync
-signed chat feeds; give sites local names and word aliases.
+- **One default relay today.** Unless told otherwise, everyone connects through Y-0-X's relay. If it is down, those
+  who use only it cannot reach each other across the internet.
+- Computers behind home routers need a relay; there is no hole punching.
+- Site ids are 32 hex characters. Readable names are local or come from a directory you follow; there is no search.
+- **A gate operator sees everything in its web terminal**, and serves other people's content from its own domain
+  (scripts in sites are blocked). A browser-node visitor trusts the code the gate sends.
+- Private sites are access-controlled, not encrypted at rest. The key file has no passphrase, and keys cannot be
+  rotated or revoked.
+- Relays are open to anyone who can reach them.
+- It depends on Reticulum, whose licence is not a standard open-source licence (see "Licence note").
 
-Does not (yet): encrypted private content at rest, globally unique readable names, or reaching nodes behind NAT without
-a relay. See "Limits" below.
+## What is unproven
+
+- No independent security review, and no legal review, including of licence duties.
+- It has not run at any scale: neither many nodes nor many relays. As far as the project's notes record, nobody else
+  has run a public gate or relay yet.
+- Use without internet beyond a local network (for example over radio) is planned, not built.
+- The Linux package is untested; `browser-node/build-snapshot.sh` (building your own browser machine) has never been
+  run; running app sites locally on Linux has not been tested; the server setup steps in the guides are untested.
 
 ## Install
 
-Python 3.9 or newer.
+**From source** (Python 3.9 or newer, git):
 
-```
-cd core
+```sh
+git clone https://github.com/jbiain/alternet.git
+cd alternet
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e .                  # installs the `alternet` command and Reticulum (`rns`)
-pip install cryptography          # optional: faster crypto; without it a pure-Python fallback is used
+pip install --upgrade "pip>=23" "setuptools>=61"    # older pip (macOS's own Python has one) cannot do the next step
+pip install -e .                                    # the `alternet` command, Reticulum (`rns`) and what it needs
 alternet --version
 ```
 
 You can also run it without installing the command: `python -m alternet ...`.
+
+**Downloadable app:** no release has been published yet. You can build a macOS `.dmg` (unsigned, so macOS blocks it
+until you allow it) or a Linux package yourself: [packaging/README.md](packaging/README.md).
+
+**Start with the guided menu**, which says what each step does before doing it:
+
+```sh
+alternet setup
+```
+
+It covers browsing, publishing, running your node, opening apps, running a gate or a relay, adding the browser node,
+and status.
+
+## Join the network
+
+```sh
+alternet start      # creates ~/.alternet if needed, saves the default relay in your settings, opens the starting page
+```
+
+`alternet start --relay HOST:PORT` adds that relay instead of the default one. Run without `--relay`, `start` adds the
+default each time. To leave the default out, see [Use a different relay](docs/019-join-the-network.md#4-use-a-different-relay).
+
+## Try it in a browser
+
+| Where | What runs where |
+|---|---|
+| [y-0-x.com](https://y-0-x.com/) | the gate runs the client; your browser is the screen. The operator can see your session |
+| [y-0-x.com/lab](https://y-0-x.com/lab/) (experimental) | the client runs in your browser, on a Linux kernel compiled to WebAssembly; about 43 MB download |
+
+In the browser node your keys are made on your device and the gate forwards encrypted traffic. You still trust the page
+it sends; it sees when you connect and how much you send; an app's host sees what you do in that app; it works only
+online, through that gate's relay; it needs a few hundred MB of memory; your identity is lost when you reload.
+
+**The Linux kernel (unkernel) is not stored in this repository.** `alternet lab install` downloads it, with the other
+files `/lab/` needs, onto a gate. Page source and build notes: [browser-node/](browser-node/).
 
 ## Quick start (one machine)
 
@@ -126,7 +177,8 @@ connect directly because home routers block incoming connections. Both connect O
 on a machine with a public address (a small cloud VPS works) that forwards traffic. The relay never needs
 to be trusted with content: every block and manifest is verified by the reader.
 
-Set up a relay (Ubuntu 24.04 example, as root on the server; port 4242 is arbitrary):
+The short guide is [docs/021-run-a-relay.md](docs/021-run-a-relay.md). Or set one up by hand (Ubuntu 24.04 example, as
+root on the server; port 4242 is arbitrary, but a gate's browser node needs it):
 ```
 apt-get install -y python3-venv
 useradd --system --create-home --home-dir /var/lib/alternet --shell /usr/sbin/nologin alternet
@@ -149,7 +201,7 @@ alternet read SITEID@NODEADDRESS --wait 60
 ```
 Use the full `SITEID@NODEADDRESS` when you can: the address makes the reader ask the network for a path to the holder
 (`alternet address` prints it), which works even through relays that rate-limit announcements. Without it, discovery relies on the holder's announcements (see Limits). Verified 2026-11-04: Mac publisher and an iPhone reader through a VPS relay.
-Warning: without the allowlist (not built yet) anyone who finds the relay's address can connect to it.
+Warning: there is no allowlist for relays, so anyone who finds the relay's address can connect to it.
 
 ## Demo 5: private sites (trusted peers)
 
@@ -190,14 +242,15 @@ Import verifies the signature and every block first and stores nothing if anythi
 
 ## Demo 7: terminal apps and apps as sites
 
-A site that contains an `app.json` is an app. Its files are signed like any site, and the host or your own
-machine runs it in an OS sandbox (bubblewrap on Linux, Seatbelt on macOS): read-only system, private `/tmp`,
-no network unless the app asks and the host or you allow named hosts. Design: `docs/014-apps-as-sites.md`;
+A site that contains an `app.json` is an app. Its files are signed like any site. `alternet run` runs it on your own
+machine in an OS sandbox (bubblewrap on Linux, Seatbelt on macOS). Hosting apps for others (`app-serve`) needs
+bubblewrap, so Linux; elsewhere it refuses unless you pass `--no-sandbox`, which runs them unconfined. The sandbox gives
+a read-only system, a private `/tmp` and no network unless allowed. Design: `docs/014-apps-as-sites.md`;
 security model: `docs/013-security.md`.
 
 ```
 # host: one address that serves apps (each visitor gets their own sandboxed copy)
-alternet app-serve --name chat --access public python3 app4.py
+alternet app-serve --name hello --access public --cwd ~/hello-app -- python3 -u hello.py   # your program's folder
 # visitor: open it from anywhere (Ctrl-] disconnects). Each app has its own address (shown at start);
 # the host's menu address lists them all
 alternet open ADDRESS                 # or SITE@ADDRESS, or a bare SITE id
@@ -209,15 +262,15 @@ as an API key are typed by the visitor, held in memory only and never stored by 
 kept on the visitor's side (up to 8 MB). Terminal output is filtered so an app cannot use escape sequences to
 read your clipboard or query your terminal.
 
-A browser works too: a gateway's home page (for example https://y-0-x.com/) is a terminal menu; pick an app or paste an
-address, and the terminal runs in the page. On a public gateway the operator can see your session; run `alternet gateway`
-locally for private use, or try the browser node at `/lab/`.
+A browser works too: a gate's home page is a terminal menu; pick an app or type an address, and the terminal runs in the
+page. On someone else's gate the operator can see your session; run `alternet gateway` on your own computer for private
+use, or try a browser node at `/lab/`.
 
 ## Demo 8: sharing connectivity and keeping storage in check
 
 ```
-alternet relay                        # forward traffic for others (share your WiFi/connection)
-alternet relays [--add HOST:PORT]     # list known relays; `start` joins up to 3 of them
+alternet relay                        # carry Alternet traffic for others (opens TCP port 4242; no internet sharing)
+alternet relays [--add]               # list known relays (--add saves them all); `start` joins up to 3 of them
 alternet gc --limit 500               # drop least-recently-used sites until under 500 MB
 ```
 Pages can embed images (`![](logo.png)`) and simple forms (`:input`, `:check`, `:calc`); form values stay on
@@ -227,7 +280,12 @@ your machine. Sites you have read are cached, so they work offline (`sites` mark
 
 | Command | Purpose |
 |---|---|
+| `setup` | guided numbered menu |
+| `start [--relay HOST:PORT] [--site SITE@ADDR]` | set up if needed, join, open the starting page |
 | `init [--no-auto] [--standalone] [--relay]` | create your home, owner key and settings |
+| `bbs SITE` | browse a site as a menu |
+| `name add NAME SITE[@ADDR]` / `list` / `rm` / `unpin` | local names for sites |
+| `directory add SITE[@ADDR]` / `rm` / `list` | follow a shared list of names |
 | `publish DIR --name NAME [--version N]` | pack and sign a site; version defaults to previous + 1 |
 | `sites` / `ls SITE` | list local sites / list a site's pages |
 | `read SITE [PATH] [--wait S] [--refresh] [--offline]` | print a page; fetch from the network if not stored |
@@ -236,14 +294,17 @@ your machine. Sites you have read are cached, so they work offline (`sites` mark
 | `connect HOST:PORT` / `listen PORT` | add a peer / accept TCP connections |
 | `config [--auto on/off] [--relay on/off] [--clear]` | show or change network settings |
 | `export SITE FILE` / `import FILE` | `.altbundle` for USB/SD |
-| `publish ... --private` | serve the site only to trusted peers |
+| `publish ... --private` / `--list` | serve only to trusted peers / ask gates and directories to list it |
 | `trust PEERID` / `untrust PEERID` / `trusted` | manage who may read your private sites |
 | `address` | show your node address and peer id |
 | `id` | show your owner public key |
-| `app-serve [--name N] [--access public|trusted] [--net HOSTS] CMD...` | serve a sandboxed terminal app on its own address |
+| `app-serve [--name N] [--access public\|trusted] [--cwd DIR] [--net] -- CMD...` | serve a sandboxed terminal app on its own address |
 | `open ADDR[/APP]` / `SITE@ADDR` / `SITE` | connect to a hosted app |
 | `run SITE` | run an app site locally in an OS sandbox |
-| `relay` / `relays [--add]` | act as a relay / list known relays |
+| `relay [--port N] [--join HOST:PORT] [--no-mirror]` / `relays [--add]` | act as a relay / list known relays |
+| `gateway [--port N] [--bind ADDR] [--relay-hint HOST:PORT]` | run a web gate |
+| `lab install [--snapshot FILE] [--force]` / `lab status` | add the browser node to a gate |
+| `feed`, `view`, `world`, `tour` | message rooms, show a picture, 3D view, demo (see `--help`) |
 | `gc --limit MB` | evict least-recently-used sites |
 
 Network changes take effect when you restart `alternet node`. Site arguments accept a unique ID prefix
@@ -253,7 +314,8 @@ for local sites; use the full 32 characters to fetch a new site.
 
 Under `~/.alternet` (or `--home`): `owner.key` (your signing key, mode 0600; **back it up**, losing it means
 you can no longer update your sites), `settings.json`, `pins.json`, `store/` (blocks and manifests),
-`reticulum/` (generated config; do not edit, use `connect`, `listen`, `config`), `node.identity`.
+`reticulum/` (generated config; do not edit, use `connect`, `listen`, `config`), `node.identity`, `names.json`.
+Optional, for gates and app hosts: `site.json`, `webapps.json`, `apps.json`, `lab/`.
 
 ## Tests
 
@@ -271,37 +333,29 @@ python -m unittest tests.test_network       # about 4 minutes: three_nodes.py, p
 - **Reticulum version:** `rns` is held below 1.6.1, which broke fetching between nodes in our tests.
 - A node announces at most 8 sites. Pins fetch updates only while `alternet node` runs.
 - Old blocks are not garbage-collected after you publish a new version (`alternet gc` evicts whole sites by last use).
-- **Apps:** sandboxing needs bubblewrap on Linux (Ubuntu 24.04 also needs an AppArmor `userns` profile) or macOS Seatbelt; Windows is refused. No per-session CPU/memory limits yet. Shared live state is limited to a per-app shared folder and signed feeds (`docs/015`).
+- **Apps:** hosting needs bubblewrap on Linux (Ubuntu 24.04 also needs an AppArmor `userns` profile); running an app site locally also works with macOS Seatbelt; Windows is refused. No per-session CPU/memory limits yet. Shared live state is limited to a per-app shared folder and signed feeds (`docs/015`).
 - Several nodes on one machine: use `init --standalone` and different `--home` directories, as the demos do. In the default shared mode, two different homes on one machine confuse Reticulum's local instance.
 - Phones: iOS has no auto-discovery and suspends apps in the background; treat phones as clients and occasional peers.
 - Pure-Python Ed25519 (used when `cryptography` is missing) is slower and not hardened against timing attacks.
 - The key file is not passphrase-protected; there is no key rotation or revocation yet.
 
-## Browser gateway: zero-install reading, like visiting a website
+## Web gate
 
-`alternet gateway` is the same CLI, serving sites to any ordinary browser - no app, no account. Unlike the demo
-below, it also fetches and verifies any public site id on demand over the network, not only ones already stored
-locally - a real gate to the whole network. Private sites never appear in a listing and are refused even by
-direct link, because the gateway has no peer identity to check trust against (same as a browser visitor).
-
-**Try the live one, no install at all:** the home page is a terminal menu; https://y-0-x.com/bbs lists sites and opens any public
-site id, even one the gateway does not hold yet.
-
-**Run your own:**
+`alternet gateway` serves Alternet to ordinary browsers: a terminal menu, plain pages for sites, on-demand fetching of
+any public site, and optionally `/lab/`. Private sites are never listed or served. It listens on this computer only
+unless you pass `--bind`:
 
 ```
-alternet gateway --bind 0.0.0.0 --port 4280
+alternet init --no-auto --standalone               # once
+alternet connect RELAY_HOST:4242                   # without a relay it shows only what it already stores
+alternet gateway --bind 0.0.0.0 --port 4280        # then open http://<this computer's LAN IP>:4280/
 ```
 
-Open `http://<this computer's LAN IP>:4280/` in a phone's normal browser, on the same Wi-Fi. Stop with Ctrl-C;
-nothing is left listening afterwards.
+Read [docs/020-run-a-gate.md](docs/020-run-a-gate.md) before making one public: it covers `site.json`, apps, the browser
+node, HTTPS, running it as a service, and what you become responsible for.
 
-**Installing the `alternet` command itself** (to publish, replicate, or run `bbs`/`node`) is a different tier -
-reading is zero-install, taking part needs the CLI, same as any peer-to-peer tool:
-
-```
-curl -fsSL https://y-0-x.com/install.sh | sh
-```
+A gate also offers `curl -fsSL https://THE-GATE/install.sh | sh`, which installs the client from that gate. It runs a
+script from that server, so use it only if you trust the operator.
 
 ## Licence note
 
@@ -310,7 +364,11 @@ repository and is not vendored: it is installed separately from PyPI (`pip insta
 under its own "Reticulum License" (MIT plus a no-harm clause and a no-AI/ML-training clause, not
 OSI-approved). By installing it you accept that licence. Alternet keeps its signing, storage and bundle code
 independent of the carrier (`site.py`, `crypto.py`, `home.py`), so another carrier can replace it. See
-`docs/006-licence-decision.md`. This is not legal advice.
+`docs/006-licence-decision.md`.
+
+The downloadable packages contain Reticulum and other software under their own licences
+([packaging/README.md](packaging/README.md)). A gate serving `/lab/` distributes the Linux kernel and other GPL software
+to its visitors ([browser-node/README.md](browser-node/README.md)). This is not legal advice.
 
 ## Petnames
 

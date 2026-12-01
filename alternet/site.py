@@ -31,7 +31,8 @@ def display_name(info):
 
 def pack(directory, key, name, version, access="public", listed=False):
     blocks, files = {}, {}
-    for root, _, fs in os.walk(directory):
+    for root, dirs, fs in os.walk(directory):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]      # nothing hidden is published: .git, .ssh, ...
         for f in sorted(fs):
             if f.startswith("."):
                 continue

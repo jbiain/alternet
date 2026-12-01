@@ -2,6 +2,7 @@
 import argparse, json, os, sys, time
 from . import __version__, site as sitelib, crypto
 from .home import Home
+from .selfcmd import is_frozen
 
 
 def die(msg, code=1):
@@ -442,6 +443,9 @@ def cmd_tour(a, home):
 def cmd_gateway(a, home):
     home.require()
     from . import gateway
+    if is_frozen():
+        # in the macOS app the bundled source is reached through a link; /core.tgz must pack the real files
+        gateway.PKG_ROOT = os.path.dirname(os.path.realpath(os.path.join(gateway.PKG_ROOT, "alternet")))
     if a.relay_hint:
         hint = a.relay_hint
     else:
@@ -482,6 +486,22 @@ def cmd_relay(a, home):
     print("Mirroring: %s" % (", ".join(m.partition("@")[0][:12] for m in mirror) or "nothing (--no-mirror)"))
     print("Node address:", addr)
     net.run_node(home, interval=30)
+
+
+def cmd_setup(a, home):
+    from . import setupmenu
+    sys.exit(setupmenu.run(home))
+
+
+def cmd_lab(a, home):
+    home.require()
+    from . import labsetup
+    if a.action == "status":
+        if a.snapshot or a.force:
+            die("--snapshot and --force belong to `alternet lab install`")
+        print(labsetup.status(home))
+    elif not labsetup.run(home, snapshot=a.snapshot, force=a.force):
+        sys.exit(1)
 
 
 def _setting(home, fn):
@@ -643,6 +663,7 @@ def build_parser():
         sp.set_defaults(fn=fn)
         return sp
 
+    add("setup", cmd_setup, "a guided menu: browse, publish, run a node, a web gate or a relay (start here)")
     add("init", cmd_init, "create your node and owner key", [
         (["--no-auto"], dict(action="store_true", help="disable LAN auto-discovery")),
         (["--standalone"], dict(action="store_true", help="private Reticulum instance (run several nodes on one machine)")),
@@ -717,6 +738,11 @@ def build_parser():
         (["--relay-hint"], dict(default=None, help="HOST:PORT to suggest in the installer page/script "
             "(defaults to this node's own `connect` setting, which is wrong if that's a loopback address "
             "used only to reach a local relay - set this explicitly on a public gateway)"))])
+    add("lab", cmd_lab, "the browser node a web gate serves at /lab: lab install [--snapshot FILE] [--force] | "
+        "lab status", [
+        (["action"], dict(choices=["install", "status"])),
+        (["--snapshot"], dict(metavar="FILE", help="use a saved machine of your own instead of the published one")),
+        (["--force"], dict(action="store_true", help="replace an existing lab folder"))])
     add("node", cmd_node, "run your node: announce and serve your sites, keep pins updated", [
         (["--interval"], dict(type=float, default=30, help="steady re-announce period in seconds"))])
     add("connect", cmd_connect, "add a peer to connect to (HOST:PORT)", [(["address"], {})])
@@ -735,6 +761,9 @@ def build_parser():
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if not argv and is_frozen():
+        argv = ["setup"]                # the packaged app, opened with no arguments, shows the guided menu
     a = build_parser().parse_args(argv)
     try:
         a.fn(a, Home(a.home))

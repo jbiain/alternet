@@ -7,6 +7,7 @@ hosts' HTTP. One file, stdlib only (the fetch path imports `net` lazily).
 """
 import html, io, json, mimetypes, os, re, socketserver, tarfile, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from . import siteconf
 
 PKG_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../core, containing alternet/, pyproject.toml
 
@@ -73,6 +74,22 @@ echo "  python3 -m alternet --help"
 
 PAGE_EXTS = (".md", ".txt")
 
+# Anyone can publish a site and have a gate serve it, so nothing served here may run as code under the gate's
+# address, where the web terminal lives. The gate's own pages use no scripts; a site's other files (HTML, SVG, ...)
+# are also sandboxed, which gives them an origin of their own.
+PAGE_CSP = ("default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; "
+            "base-uri 'none'; frame-ancestors 'none'")
+FILE_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'"
+
+
+def _paragraphs(items):
+    return "".join("<p>%s</p>" % html.escape(x) for x in items)
+
+
+def _script_json(value):
+    """JSON safe inside a <script> element: no "<", so no text can close the element."""
+    return json.dumps(value).replace("<", "\\u003c")
+
 
 def _nav(store, home):
     names = home.names() if hasattr(home, "names") else {}
@@ -98,6 +115,14 @@ _CODE = re.compile(r"`([^`]+)`")
 _MENU_LINE = re.compile(r"^\s*(\d+)\.\s*\[([^\]]+)\]\(([^)\s]+)\)\s*(?:-\s*(.*))?$")
 
 
+def _href(target, sid):
+    """Where a link in a site page leads: a web address, a path on this gate, or a page of the same site. Any other
+    scheme (javascript://, data://, ...) leads nowhere."""
+    if target.lower().startswith(("http://", "https://")) or target.startswith("/"):
+        return target
+    return "#" if "://" in target else "/s/%s/%s" % (sid, target)
+
+
 def _inline(s, sid):
     """Escape text but turn [label](target) into a link and `x` into code. A relative target (no scheme, no
     leading /) is resolved against this site's own pages, so index.md's menu links work both read locally and
@@ -106,7 +131,7 @@ def _inline(s, sid):
     for m in _LINK.finditer(s):
         out.append(html.escape(s[i:m.start()]))
         label, target = m.group(1), m.group(2)
-        href = target if "://" in target or target.startswith("/") else "/s/%s/%s" % (sid, target)
+        href = _href(target, sid)
         out.append('<a href="%s">%s</a>' % (html.escape(href), html.escape(label)))
         i = m.end()
     out.append(html.escape(s[i:]))
@@ -129,7 +154,7 @@ def _render_md(text, sid):
         m = _MENU_LINE.match(s)
         if m:
             num, label, target, desc = m.groups()
-            href = target if "://" in target or target.startswith("/") else "/s/%s/%s" % (sid, target)
+            href = _href(target, sid)
             out.append('<a class="menu-item" href="%s"><b>%s.</b> %s<span class="desc">%s</span></a>' %
                        (html.escape(href), html.escape(num), html.escape(label), html.escape(desc or "")))
             continue
@@ -200,12 +225,14 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             self._head_only = False
 
-    def _send(self, body, code=200, ctype="text/html; charset=utf-8"):
+    def _send(self, body, code=200, ctype="text/html; charset=utf-8", csp=PAGE_CSP):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", csp)
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if not getattr(self, "_head_only", False):
             self.wfile.write(data)
@@ -224,9 +251,11 @@ class Handler(BaseHTTPRequestHandler):
             launcher = webterm.launcher_html(self.server.home)
         desc = html.escape(desc or "A decentralised network of signed, content-addressed text sites. "
                            "No accounts, no company, no rented server.")
+        hardware = ("<a href='/hardware'>hardware</a> &middot; "
+                    if siteconf.load(self.server.home)["hardware"] else "")
         jsonld = ('<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite",'
                   '"name":"Alternet","description":%s,"url":"%s/"}</script>'
-                  % (json.dumps(html.unescape(desc)), html.escape(self._base())))
+                  % (_script_json(html.unescape(desc)), html.escape(self._base())))
         self._send("<!doctype html><html><head><meta charset='utf-8'>"
                     "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                     "<meta name='description' content='%s'>"
@@ -236,11 +265,11 @@ class Handler(BaseHTTPRequestHandler):
                     "<title>%s</title><style>%s</style></head><body><div class='box'>"
                     "<h1>%s</h1>"
                     "<nav><a href='/'>terminal</a> &middot; <a href='/bbs'>main menu</a> &middot; <a href='/directory'>known sites</a> &middot; "
-                    "<a href='/software'>software</a> &middot; <a href='/hardware'>hardware</a> &middot; <a href='/about'>about</a> &middot; "
+                    "<a href='/software'>software</a> &middot; %s<a href='/about'>about</a> &middot; "
                     "<a href='/llms.txt'>for AI agents</a> &middot; "
                     "<a href='https://github.com/jbiain/alternet'>source</a></nav>"
                     "%s%s</div></body></html>"
-                    % (desc, html.escape(title), desc, jsonld, html.escape(title), STYLE, html.escape(heading), launcher, body_html), code)
+                    % (desc, html.escape(title), desc, jsonld, html.escape(title), STYLE, html.escape(heading), hardware, launcher, body_html), code)
 
     def do_GET(self):
         store, home = self.server.store, self.server.home
@@ -273,7 +302,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/sitemap.xml":
             base = self._base()
-            urls = [base + "/", base + "/software", base + "/hardware", base + "/about", base + "/bbs", base + "/directory", base + "/llms.txt"]
+            hardware = ["/hardware"] if siteconf.load(home)["hardware"] else []
+            urls = [base + p for p in ["/", "/software", *hardware, "/about", "/bbs", "/directory", "/llms.txt"]]
             for sid in store.sites():
                 body = store.info(sid)
                 if not body or not body.get("listed") or store.is_private(sid):
@@ -293,35 +323,38 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/core.tgz":
             buf = io.BytesIO()
             with tarfile.open(fileobj=buf, mode="w:gz") as tf:
-                for name in ("alternet", "pyproject.toml", "README.md"):
+                for name in ("alternet", "pyproject.toml", "README.md", "LICENSE"):
                     full = os.path.join(PKG_ROOT, name)
                     if os.path.exists(full):
                         tf.add(full, arcname=name, filter=lambda ti: None if "__pycache__" in ti.name else ti)
             self._send(buf.getvalue(), ctype="application/gzip")
             return
-        if path == "/hardware":
-            self._html("Y-0-X hardware", "<h2>Hardware</h2><p>A modular computer system, in development.</p>"
-                       "<p>Coming soon.</p>", desc="Y-0-X is developing a modular computer system. Coming soon.",
-                       heading="Y-0-X")
-            return
-        if path == "/software":
-            self._html("Y-0-X software", "<h2>Software</h2><p>Alternet is our open-source, terminal-first network: signed "
-                       "sites and apps that can be copied between ordinary computers.</p>"
-                       "<p><a href='/#software'>Try it in your browser</a><br>"
-                       "<a href='https://github.com/jbiain/alternet'>Source on GitHub</a><br>"
-                       "<a href='/bbs'>Known sites</a></p>",
-                       desc="Alternet, the open-source terminal-first network from Y-0-X.", heading="Y-0-X")
-            return
-        if path == "/about":
-            self._html("About Y-0-X", "<h2>About</h2><p><b>Computers you own, networks you control.</b></p>"
-                       "<p>Y-0-X is a UK company working on software and hardware.</p><p>Our ambition is to develop and deliver innovative computing solutions "
-                       "across international markets.</p>"
-                       "<p>Contact: <a href='mailto:we@y-0-x.com'>we@y-0-x.com</a></p>"
-                       "<p class='foot'>Y-O-X LTD, registered in England and Wales, company number 16012843.<br>"
-                       "Registered office: 4th Floor, 100 Fenchurch Street, London, England, EC3M 5JD.</p>",
-                       desc="Y-0-X: computers you own, networks you control. A UK company.",
-                       heading="Y-0-X")
-            return
+        if path in ("/hardware", "/software", "/about"):
+            conf = siteconf.load(home)
+            name = conf["name"]
+            if path == "/hardware" and conf["hardware"]:
+                self._html(name + " hardware", "<h2>Hardware</h2>" + _paragraphs(conf["hardware"]),
+                           desc=conf["hardware_description"], heading=name)
+                return
+            if path == "/software":
+                self._html(name + " software", "<h2>Software</h2>" + _paragraphs([conf["software_text"]]) +
+                           "<p><a href='/#software'>Try it in your browser</a><br>"
+                           "<a href='https://github.com/jbiain/alternet'>Source on GitHub</a><br>"
+                           "<a href='/bbs'>Known sites</a></p>",
+                           desc=conf["software_description"], heading=name)
+                return
+            if path == "/about":
+                parts = ["<h2>About</h2>"]
+                if conf["tagline"]:
+                    parts.append("<p><b>%s</b></p>" % html.escape(conf["tagline"]))
+                parts.append(_paragraphs(conf["about"]))
+                if conf["contact"]:
+                    mail = html.escape(conf["contact"])
+                    parts.append("<p>Contact: <a href='mailto:%s'>%s</a></p>" % (mail, mail))
+                if conf["legal"]:
+                    parts.append("<p class='foot'>%s</p>" % "<br>".join(html.escape(x) for x in conf["legal"]))
+                self._html("About " + name, "".join(parts), desc=conf["about_description"], heading=name)
+                return
         if path == "/directory":
             sess = self.server.session
             rows, unlisted = [], 0
@@ -422,7 +455,7 @@ class Handler(BaseHTTPRequestHandler):
                            (sid, body["version"], pages, content))
             else:
                 ctype = mimetypes.guess_type(page)[0] or "application/octet-stream"
-                self._send(data, ctype=ctype)
+                self._send(data, ctype=ctype, csp=FILE_CSP)
             return
         self._html("Not found", "<h1>Not found</h1>", 404)
 

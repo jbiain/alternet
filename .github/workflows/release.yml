@@ -1,0 +1,80 @@
+name: packages
+# Builds the downloadable macOS and Linux packages. Run it by hand to get them as workflow artifacts; push a
+# version tag (v0.1.0, matching alternet/__init__.py) to also attach them to a draft GitHub Release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the tag matches the version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(python -c 'import re; print(re.search(r"__version__ = \"([^\"]+)\"", open("alternet/__init__.py").read()).group(1))')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "tag $GITHUB_REF_NAME does not match version $version" >&2
+            exit 1
+          fi
+      - run: pip install --upgrade "pip>=23" "setuptools>=61"
+      - run: pip install -e . "pyinstaller==6.22.3"
+      - run: python -m unittest tests.test_site
+      - run: python packaging/build.py
+      - name: Smoke test the packaged app (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mnt="$RUNNER_TEMP/dmg"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" packaging/dist/*.dmg
+          trap 'hdiutil detach -quiet "$mnt"' EXIT
+          python packaging/smoke_test.py "$mnt/Alternet.app/Contents/MacOS/alternet"
+      - name: Smoke test the installed archive (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf packaging/dist/*.tar.gz -C "$RUNNER_TEMP/unpacked"
+          PREFIX="$RUNNER_TEMP/prefix" "$RUNNER_TEMP"/unpacked/alternet-*/install.sh
+          python packaging/smoke_test.py "$RUNNER_TEMP/prefix/bin/alternet"
+      - name: Smoke test the .deb (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo dpkg -i packaging/dist/*.deb
+          python packaging/smoke_test.py /usr/bin/alternet
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alternet-${{ runner.os }}
+          path: packaging/dist/*
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Attach the packages to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Alternet $GITHUB_REF_NAME" \
+              --notes "Packages for macOS (Apple silicon, unsigned) and Linux (x86_64). See packaging/README.md."
+          gh release upload "$GITHUB_REF_NAME" dist/*

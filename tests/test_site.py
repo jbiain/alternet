@@ -1,4 +1,4 @@
-import json, os, sys, tempfile, threading, unittest, base64
+import json, os, sys, tempfile, threading, unittest, base64, urllib.request
 from alternet import site as sl, crypto
 from alternet.home import Home
 
@@ -10,6 +10,16 @@ class SiteTests(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.key = crypto.SigningKey.load_or_create(os.path.join(self.tmp, "k"))
         self.m, self.blocks = sl.pack(SAMPLE, self.key, "alice", 1)
+
+    def test_hidden_files_and_folders_are_not_published(self):
+        with tempfile.TemporaryDirectory() as d:
+            for rel in ("index.md", ".env", ".git/config", "sub/page.md", "sub/.secret/key"):
+                p = os.path.join(d, *rel.split("/"))
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as f:
+                    f.write(rel)
+            m, _ = sl.pack(d, self.key, "h", 1)
+            self.assertEqual(sorted(m["body"]["files"]), ["index.md", "sub/page.md"])
 
     def test_roundtrip_and_key_file_mode(self):
         self.assertEqual(sl.verify_manifest(self.m)["name"], "alice")
@@ -128,11 +138,7 @@ class GatewayTests(unittest.TestCase):
                 r = conn.getresponse()
                 body = r.read().decode()
                 self.assertIn(pub["body"]["site"], body)
-                conn.request("GET", "/hardware")
-                r = conn.getresponse()
-                self.assertEqual(r.status, 200)
-                self.assertIn("modular computer system", r.read().decode())
-                for page, needle in (("/software", "github.com/jbiain/alternet"), ("/about", "16012843")):
+                for page, needle in (("/software", "github.com/jbiain/alternet"), ("/about", "Alternet")):
                     conn.request("GET", page)
                     r = conn.getresponse()
                     self.assertEqual(r.status, 200)
@@ -963,3 +969,601 @@ class LocalRunTests(unittest.TestCase):
         argv = bwrap_argv(App("a", ["x"]), "/s", {}, data="/home/u/data")
         i = argv.index("/work/data")
         self.assertEqual((argv[i - 2], argv[i - 1]), ("--bind", "/home/u/data"))
+
+
+class GatewayContentSafetyTests(unittest.TestCase):
+    def test_site_content_cannot_run_scripts_on_the_gate(self):
+        from alternet import gateway
+        sid = "a" * 32
+        page = gateway._render_md("[a](javascript://%0Aalert%281%29)\n1. [b](DATA://x) - d\n"
+                                  "[c](https://example.org/) [d](two.md) [e](javascript:x)", sid)
+        self.assertNotIn('href="javascript', page)
+        self.assertNotIn('href="DATA', page)
+        self.assertIn('href="https://example.org/"', page)
+        self.assertIn('href="/s/%s/two.md"' % sid, page)
+        with tempfile.TemporaryDirectory() as d:
+            home = Home(os.path.join(d, "home"))
+            home.init(auto=False, standalone=True)
+            src = os.path.join(d, "src")
+            os.mkdir(src)
+            for name, text in (("index.md", "# hi"), ("page.html", "<script>alert(1)</script>")):
+                with open(os.path.join(src, name), "w") as f:
+                    f.write(text)
+            m, blocks = sl.pack(src, home.key(), "x", 1)
+            for h, data in blocks.items():
+                home.store().put_block(h, data)
+            sid = home.store().put_manifest(m)["site"]
+            srv = gateway.serve(home, port=0, with_network=False)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                base = "http://127.0.0.1:%d" % srv.server_address[1]
+                for path, start in (("/s/%s/page.html" % sid, "sandbox;"), ("/s/%s/index.md" % sid, "default-src 'none';"),
+                                    ("/bbs", "default-src 'none';")):
+                    with urllib.request.urlopen(base + path) as r:
+                        self.assertTrue(r.headers["Content-Security-Policy"].startswith(start), path)
+                        self.assertEqual(r.headers["X-Content-Type-Options"], "nosniff")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+
+class SiteConfTests(unittest.TestCase):
+    COMPANY = ("y-0-x", "y-o-x", "16012843", "fenchurch", "modular computer", "uk company")
+    PAGES = ("/", "/about", "/software", "/hardware", "/bbs", "/directory", "/sitemap.xml", "/llms.txt", "/nope")
+
+    def _fetch(self, conf=None):
+        """{path: (status, text)} from a gateway whose site.json holds `conf` (a dict, or raw text)."""
+        import http.client
+        from alternet import gateway
+        with tempfile.TemporaryDirectory() as d:
+            h = Home(d)
+            h.init(auto=False, standalone=True)
+            if conf is not None:
+                with open(os.path.join(d, "site.json"), "w") as f:
+                    f.write(conf if isinstance(conf, str) else json.dumps(conf))
+            srv = gateway.serve(h, port=0, with_network=False)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                out = {}
+                for p in self.PAGES:
+                    c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+                    c.request("GET", p, headers={"Host": "gate.test"})
+                    r = c.getresponse()
+                    out[p] = (r.status, r.read().decode())
+                    c.close()
+                return out
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+    @staticmethod
+    def _page_conf(text):
+        return json.loads(text.split("<script id='site' type='application/json'>")[1].split("</script>")[0])
+
+    def test_defaults_name_no_company(self):
+        from alternet import webterm
+        got = self._fetch()
+        with open(os.path.join(webterm.WEB, "term.js"), encoding="utf-8") as f:
+            texts = [t for _s, t in got.values()] + [f.read()]
+        for text in texts:
+            for word in self.COMPANY:
+                self.assertNotIn(word, text.lower())
+        self.assertEqual(got["/hardware"][0], 404)
+        for p, (_status, text) in got.items():
+            self.assertNotIn("mailto:", text, p)
+        for p in ("/", "/about", "/software", "/bbs", "/sitemap.xml"):
+            self.assertEqual(got[p][0], 200, p)
+            self.assertNotIn("hardware'", got[p][1])
+            self.assertNotIn("/hardware", got[p][1])
+        conf = self._page_conf(got["/"][1])
+        self.assertEqual((conf["name"], conf["contact"], conf["legal"], conf["hardware"]), ("Alternet", "", [], []))
+        self.assertIn("https://github.com/jbiain/alternet", got["/about"][1])
+
+    def test_configured_site_appears(self):
+        got = self._fetch({"name": "Acme Gate", "tagline": "Tag here.", "intro": "Acme intro.",
+                           "about": ["First para.", "Second para."], "about_link": "about us",
+                           "contact": "hi@acme.example", "legal": ["Acme Ltd, number 1.", "1 Road."],
+                           "hardware": ["A widget."], "software_text": "Our software."})
+        home = got["/"][1]
+        self.assertIn("<title>Acme Gate</title>", home)
+        self.assertIn("Acme intro. <a href='/software'>Software</a>, <a href='/hardware'>hardware</a>, "
+                      "<a href='/about'>about us</a>.", home)
+        conf = self._page_conf(home)
+        self.assertEqual((conf["splash"], conf["hardware"]), ("Acme Gate", ["A widget."]))
+        about = got["/about"][1]
+        for needle in ("<title>About Acme Gate</title>", "<h1>Acme Gate</h1>", "<p><b>Tag here.</b></p>",
+                       "<p>First para.</p><p>Second para.</p>", "mailto:hi@acme.example",
+                       "Acme Ltd, number 1.<br>1 Road.", "content='Acme Gate: Tag here.'",
+                       '"description":"Acme Gate: Tag here."'):
+            self.assertIn(needle, about)
+        self.assertEqual(got["/hardware"][0], 200)
+        self.assertIn("<p>A widget.</p>", got["/hardware"][1])
+        self.assertIn("<p>Our software.</p>", got["/software"][1])
+        self.assertIn("http://gate.test/hardware", got["/sitemap.xml"][1])
+        self.assertIn("href='/hardware'", got["/bbs"][1])
+
+    def test_hostile_values_are_escaped(self):
+        evil = "</script><script>alert(1)</script><img src=x onerror='a()'><!--APPS-->\x1b]0;x\x07\x9b\ud800"
+        conf = {k: evil for k in ("name", "tagline", "splash", "intro", "about_blurb", "about_link",
+                                  "about_description", "hardware_blurb", "hardware_description",
+                                  "software_blurb", "software_text", "software_description")}
+        conf.update(about=[evil], legal=[evil], hardware=[evil], contact="a@b.example'><script>alert(1)</script>")
+        got = self._fetch(conf)
+        for path, (status, text) in got.items():
+            self.assertNotIn("<script>alert", text, path)
+            self.assertNotIn("<img", text, path)
+            self.assertNotIn("\x1b", text, path)
+            self.assertNotIn("mailto:", text, path)
+        for p in ("/", "/about", "/software", "/hardware"):
+            self.assertEqual(got[p][0], 200, p)
+        data = self._page_conf(got["/"][1])
+        self.assertTrue(data["name"] == "Alternet")                      # too long for a name: the default
+        self.assertTrue(data["tagline"].startswith("</script>"))
+        for ch in "\x1b\x07\x9b\ud800":
+            self.assertNotIn(ch, data["tagline"])
+        self.assertEqual(got["/"][1].count("<script id='apps'"), 1)
+        short = self._fetch({"name": "</title><script>alert(1)"})
+        for p in ("/", "/about", "/software"):
+            self.assertNotIn("<script>alert", short[p][1], p)
+        self.assertIn("&lt;/title&gt;", short["/"][1])
+
+    def test_bad_files_and_values_fall_back(self):
+        from alternet import siteconf
+        with tempfile.TemporaryDirectory() as d:
+            h = Home(d)
+            plain = siteconf.load(h)                                     # no file
+            path = os.path.join(d, "site.json")
+            for raw in (b"{not json", b"[1]", b'"x"', b"\xff\xfe\x00", b"[" * 50000,
+                        b'{"name": "x", "pad": "' + b"a" * siteconf.MAX_FILE + b'"}'):
+                with open(path, "wb") as f:
+                    f.write(raw)
+                self.assertEqual(siteconf.load(h), plain, raw[:20])
+            with open(path, "w") as f:
+                json.dump({"name": 7, "tagline": ["x"], "about": "text", "legal": [1], "hardware": ["a"] * 99,
+                           "contact": "not an address", "software_text": "x" * 5000, "intro": "kept"}, f)
+            self.assertEqual(siteconf.load(h), dict(plain, intro="kept"))
+            os.remove(path)
+            os.mkdir(path)
+            self.assertEqual(siteconf.load(h), plain)
+            siteconf.load(h)["about"].append("changed")                  # callers cannot alter the defaults
+            self.assertEqual(siteconf.load(h), plain)
+
+
+class LabSetupTests(unittest.TestCase):
+    """labsetup with downloads served from memory, and what lab.py then tells the page."""
+
+    def setUp(self):
+        import base64, gzip, hashlib, io, urllib.error
+        from unittest import mock
+        from alternet import labsetup
+        from alternet.home import Home
+        self.ls, self.mock = labsetup, mock
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+        self.home = Home(os.path.join(self.tmp, "home"))
+        self.lab = os.path.join(self.home.path, "lab")
+        self.alpine, self.snap = b"erofs" * 100, gzip.compress(b"machine" * 100)
+        self.files, self.asked, self.said = {}, [], []
+        self._package()
+        self.files.update({"mem://alpine": self.alpine, "mem://snap": self.snap})
+
+        class Response(io.BytesIO):
+            def __init__(self, data, length):
+                super().__init__(data)
+                self.headers = {"Content-Length": str(length)}
+
+        def fake_open(url):
+            self.asked.append(url)
+            data = self.files.get(url)
+            if isinstance(data, list):                      # one answer per attempt
+                data = data.pop(0)
+            if data is None:
+                raise urllib.error.HTTPError(url, 618, "jwt:expired", {}, None)
+            if isinstance(data, tuple):                     # (body, announced length)
+                return Response(*data)
+            return Response(data, len(data))
+
+        for name, value in (("_open", fake_open), ("PAUSE", 0), ("UNKERNEL_URLS", ("mem://pkg",)),
+                            ("ALPINE_URLS", ("mem://alpine", "mem://mirror")), ("SNAPSHOT_URLS", ("mem://snap",)),
+                            ("ALPINE_SHA256", hashlib.sha256(self.alpine).hexdigest()),
+                            ("SNAPSHOT_SHA256", hashlib.sha256(self.snap).hexdigest())):
+            p = mock.patch.object(labsetup, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _package(self, extra=(), pin=True):
+        """An npm-like archive. `extra` entries are (name, data) files or (name, tarfile type) specials."""
+        import base64, hashlib, io, tarfile
+        names = ["package/dist/web.mjs", "package/dist/unkernel.wasm", "package/dist/_chunks/core.mjs",
+                 "package/LICENSE", "package/LICENSE-MIT", "package/THIRD-PARTY.md", "package/package.json"]
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+            for name, data in [(n, b"content of " + n.encode()) for n in names] + list(extra):
+                info = tarfile.TarInfo(name)
+                if data not in (tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.FIFOTYPE):   # these are bytes too
+                    info.size = len(data)
+                    tar.addfile(info, io.BytesIO(data))
+                else:
+                    info.type, info.linkname = data, "/etc/passwd"
+                    tar.addfile(info)
+        self.files["mem://pkg"] = buf.getvalue()
+        if pin:
+            p = self.mock.patch.object(self.ls, "UNKERNEL_SHA512",
+                                       base64.b64encode(hashlib.sha512(buf.getvalue()).digest()).decode())
+            p.start()
+            self.addCleanup(p.stop)
+
+    def run_setup(self, **kw):
+        return self.ls.run(self.home, say=self.said.append, **kw)
+
+    def assertNothingInstalled(self):
+        self.assertFalse(os.path.lexists(self.lab), self.said)
+        left = os.listdir(self.home.path) if os.path.isdir(self.home.path) else []
+        self.assertEqual([n for n in left if n.startswith(".lab")], [], self.said)
+
+    def read(self, *parts):
+        with open(os.path.join(self.lab, *parts), "rb") as f:
+            return f.read()
+
+    def test_install_status_and_replace(self):
+        import gzip
+        self.assertIn("not installed", self.ls.status(self.home))
+        self.assertTrue(self.run_setup(), self.said)
+        self.assertEqual(self.read("vm.snap.gz"), self.snap)
+        self.assertEqual(gzip.decompress(self.read("pkg", "_chunks", "core.mjs.gz")), self.read("pkg", "_chunks", "core.mjs"))
+        self.assertEqual(gzip.decompress(self.read("xterm.js.gz")), self.read("xterm.js"))
+        self.assertFalse(os.path.exists(os.path.join(self.lab, "pkg", "package.json")))
+        for name in ("index.html", "lab.js", "xterm.css", "LICENSE-xterm.txt", "pkg/LICENSE", "pkg/unkernel.wasm.gz"):
+            self.assertTrue(os.path.isfile(os.path.join(self.lab, name)), name)
+        self.assertEqual(os.stat(self.lab).st_mode & 0o777, 0o755)
+        self.assertEqual([n for n in os.listdir(self.home.path) if n.startswith(".lab")], [])
+        self.assertIn("the published one", self.ls.status(self.home))
+        self.asked.clear()
+        self.assertTrue(self.run_setup())                    # already there: nothing is downloaded
+        own = os.path.join(self.tmp, "own.gz")
+        with open(own, "wb") as f:
+            f.write(gzip.compress(b"mine"))
+        self.assertFalse(self.run_setup(snapshot=own))       # not replaced without force
+        self.assertEqual(self.asked, [])
+        self.assertTrue(self.run_setup(snapshot=own, force=True), self.said)
+        self.assertEqual(gzip.decompress(self.read("vm.snap.gz")), b"mine")
+        self.assertNotIn("mem://snap", self.asked)
+        self.assertIn("not the published one", self.ls.status(self.home))
+        os.remove(os.path.join(self.lab, "lab.js"))
+        self.assertIn("incomplete", self.ls.status(self.home))
+        self.assertFalse(self.run_setup())
+
+    def test_hash_mismatch_is_refused_and_old_install_kept(self):
+        for url in ("mem://pkg", "mem://alpine", "mem://snap"):
+            good = self.files[url]
+            self.files[url] = good + b"x"
+            self.files["mem://mirror"] = b"also wrong"
+            self.assertFalse(self.run_setup(), url)
+            self.assertNothingInstalled()
+            self.files[url] = good
+        self.assertIn("does not match", " ".join(self.said))
+        self.assertTrue(self.run_setup(), self.said)
+        before = self.read("alpine.erofs")
+        self.files["mem://snap"] = b"tampered"
+        self.assertFalse(self.run_setup(force=True))
+        self.assertEqual((self.read("alpine.erofs"), self.read("vm.snap.gz")), (before, self.snap))
+        self.assertEqual([n for n in os.listdir(self.home.path) if n.startswith(".lab")], [])
+
+    def test_retry_short_answer_and_mirror(self):
+        self.files["mem://alpine"] = [None, (self.alpine[:7], len(self.alpine)), self.alpine]
+        self.assertTrue(self.run_setup(), self.said)
+        self.assertEqual(self.asked.count("mem://alpine"), 3)
+        self.files["mem://alpine"], self.files["mem://mirror"] = None, self.alpine
+        self.asked.clear()
+        self.assertTrue(self.run_setup(force=True), self.said)
+        self.assertEqual((self.asked.count("mem://alpine"), self.asked.count("mem://mirror")), (self.ls.ATTEMPTS, 1))
+        self.assertEqual(self.read("alpine.erofs"), self.alpine)
+
+    def test_size_cap(self):
+        with self.mock.patch.object(self.ls, "MAX_ALPINE", 10):
+            self.assertFalse(self.run_setup())
+        self.assertNothingInstalled()
+
+    def test_unsafe_archives_are_refused(self):
+        import tarfile
+        for extra in (("package/dist/../../escape", b"x"), ("/abs", b"x"), ("package/dist/.hidden", b"x"),
+                      ("other/dist/a", b"x"), ("package/dist/link", tarfile.SYMTYPE), ("package/dist/hard", tarfile.LNKTYPE),
+                      ("package/dist/pipe", tarfile.FIFOTYPE), ("package/dist/web.mjs", b"twice")):
+            self._package([extra])
+            self.assertFalse(self.run_setup(), extra[0])
+            self.assertNothingInstalled()
+        self.assertFalse(os.path.exists(os.path.join(self.home.path, "escape")))
+
+    def test_bad_own_snapshot(self):
+        own = os.path.join(self.tmp, "own")
+        self.assertFalse(self.run_setup(snapshot=own))       # missing
+        for data in (b"not gzip", self.snap[:-5], b""):
+            with open(own, "wb") as f:
+                f.write(data)
+            self.assertFalse(self.run_setup(snapshot=own), data)
+            self.assertNothingInstalled()
+        self.assertEqual(self.asked, [])                     # found out before downloading
+
+    def test_page_learns_only_the_gate_name(self):
+        import http.client
+        from alternet import gateway
+        self.home.init(auto=False, standalone=True)
+        os.mkdir(self.lab)
+        srv = gateway.serve(self.home, port=0, with_network=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            def get():
+                c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+                c.request("GET", "/lab/site.json")
+                r = c.getresponse()
+                return r.status, r.getheader("Content-Type"), json.loads(r.read())
+            self.assertEqual(get(), (200, "application/json", {"name": "Alternet"}))
+            with open(os.path.join(self.home.path, "site.json"), "w") as f:
+                json.dump({"name": "Example Gate", "contact": "a@example.org"}, f)
+            self.assertEqual(get()[2], {"name": "Example Gate"})
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_packaged_page_names_no_operator(self):
+        for name in self.ls.PAGE_FILES:
+            with open(os.path.join(self.ls.PAGE_DIR, name), encoding="utf-8") as f:
+                text = f.read().lower()
+            self.assertNotIn("y-0-x", text, name)
+
+
+class SetupMenuTests(unittest.TestCase):
+    """`alternet setup` driven by scripted answers: nothing is started and nothing leaves a temporary folder."""
+
+    def setUp(self):
+        from alternet import setupmenu
+        self.sm = setupmenu
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+        self.home = Home(os.path.join(self.tmp, "home"))
+        self.said, self.ran, self.asked, self.busy = [], [], [], set()
+
+    def menu(self, *answers, code=0):
+        """Run the main loop. Each answer is a string, or an exception to raise at that prompt; then input ends."""
+        left = list(answers)
+
+        def ask(prompt):
+            self.asked.append(prompt)
+            if not left:
+                raise EOFError
+            a = left.pop(0)
+            if isinstance(a, BaseException):
+                raise a
+            return a
+
+        def run(argv):
+            self.ran.append(argv[argv.index("--home") + 2:])
+            self.assertEqual(argv[argv.index("--home") + 1], self.home.path)
+            return code
+
+        m = self.sm.Menu(self.home, ask=ask, say=self.said.append, run=run, free=lambda p, b: p not in self.busy)
+        self.assertEqual(m.loop(), 0)
+        self.assertEqual(left, [], "not every answer was asked for: %s" % self.asked)
+        return "\n".join(self.said)
+
+    def make_pages(self):
+        d = os.path.join(self.tmp, "my pages")
+        os.makedirs(d)
+        with open(os.path.join(d, "index.md"), "w") as f:
+            f.write("# hi\n")
+        return d
+
+    def read(self, path):
+        with open(path, "rb") as f:
+            return f.read()
+
+    def test_self_command_from_source_and_packaged(self):
+        from unittest import mock
+        from alternet.selfcmd import self_command
+        self.assertEqual(self_command("--home", "/h", "node"),
+                         [sys.executable, "-m", "alternet", "--home", "/h", "node"])
+        with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(sys, "executable", "/opt/alternet"):
+            self.assertEqual(self_command("open", "x"), ["/opt/alternet", "open", "x"])
+            self.assertEqual(self_command(), ["/opt/alternet"])
+
+    def test_self_command_really_runs(self):
+        import subprocess
+        from alternet.selfcmd import self_command
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        r = subprocess.run(self_command("--version"), capture_output=True, text=True, cwd=root, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stdout.startswith("alternet "))
+
+    def test_no_arguments_opens_the_menu_only_when_packaged(self):
+        import contextlib, io
+        from unittest import mock
+        from alternet import cli
+        with mock.patch.object(cli, "is_frozen", lambda: True), mock.patch.object(self.sm, "run", return_value=0) as run:
+            with self.assertRaises(SystemExit) as done:
+                cli.main([])
+            self.assertEqual((done.exception.code, run.call_count), (0, 1))
+        with mock.patch.object(self.sm, "run") as run, contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as done:
+                cli.main([])
+            self.assertEqual((done.exception.code, run.call_count), (2, 0))
+
+    def test_quit_end_of_input_and_ctrl_c(self):
+        for answers in (("0",), (), (KeyboardInterrupt(),), ("99", "", "q")):
+            self.assertIn("Goodbye", self.menu(*answers))
+        self.assertFalse(self.home.exists())
+        self.assertEqual(self.ran, [])
+        out = self.menu("2", "y", KeyboardInterrupt(), "0")         # Ctrl-C inside a step goes back to the menu
+        self.assertIn("Cancelled", out)
+        self.assertIn("Goodbye", self.menu("5", EOFError()))        # input ending inside a step leaves cleanly
+
+    def test_status_and_a_declined_setup_create_nothing(self):
+        out = self.menu("8", "5", "n", "6", "n", "0")
+        self.assertIn("Not set up yet", out)
+        self.assertFalse(os.path.exists(self.home.path))
+        self.assertEqual(self.ran, [])
+
+    def test_browse(self):
+        from alternet.cli import LANDING_RELAY
+        self.menu("1", "", "", "0")                                 # defaults: create the home, connect
+        self.assertEqual(self.ran, [["start", "--relay", LANDING_RELAY]])
+        self.assertEqual((self.home.settings()["auto"], self.home.settings()["listen"]), (False, []))
+
+    def test_existing_settings_and_key_are_not_replaced(self):
+        self.home.init(auto=True, standalone=False, connect=["example.org:1"], listen=[5000])
+        before = self.read(self.home.settings_file), self.read(self.home.key_file)
+        out = self.menu("1", "n", "3", "", "5", "", "", "6", "", "", "", "0")
+        self.assertEqual((self.read(self.home.settings_file), self.read(self.home.key_file)), before)
+        self.assertEqual(self.ran, [])
+        self.assertIn("example.org:1", out)
+        self.assertIn("TCP port 5000", out)                         # a node would open it, so the menu says so
+
+    def test_long_running_steps_need_an_explicit_yes(self):
+        self.home.init(auto=False, standalone=True)
+        self.menu("3", "n", "", "", "5", "n", "", "", "", "0")
+        self.assertEqual(self.ran, [])
+        self.menu("3", "n", "", "y", "0")
+        self.assertEqual(self.ran, [["node"]])
+        self.assertEqual(self.home.settings()["connect"], [])
+
+    def test_gateway_is_local_only_and_explains_itself(self):
+        from alternet.cli import LANDING_RELAY
+        self.busy = {4280}
+        out = self.menu("5", "", "", "", "80", "4999", "y", "0")    # busy default and a bad port are asked again
+        self.assertEqual(self.ran, [["gateway", "--bind", "127.0.0.1", "--port", "4999"]])
+        self.assertEqual(self.home.settings()["connect"], [LANDING_RELAY])
+        for words in ("Only this computer", "HTTPS", "you can see everything"):
+            self.assertIn(words, out)
+
+    def test_relay(self):
+        from alternet.cli import LANDING_RELAY
+        self.home.init(auto=False, standalone=True)
+        before = self.read(self.home.settings_file)
+        self.menu("6", "", "", "", "", "0")                         # the final question defaults to no
+        self.assertEqual((self.ran, self.read(self.home.settings_file)), ([], before))
+        self.menu("6", "4343", "y", "n", "y", "0")
+        self.assertEqual(self.ran, [["relay", "--port", "4343", "--join", LANDING_RELAY, "--no-mirror"]])
+
+    def test_port_taken_by_something_else_stops_the_step(self):
+        self.home.init(auto=False, standalone=True, listen=[4242], connect=["example.org:1"])
+        self.busy = {4242}
+        out = self.menu("3", "5", "0")
+        self.assertIn("already in use", out)
+        self.assertEqual(self.ran, [])
+
+    def test_open_app_rejects_an_option_as_address(self):
+        self.home.init(auto=False, standalone=True, connect=["example.org:1"])
+        address = "a" * 32 + "/chat"
+        self.menu("4", "--help", address, "", "0")
+        self.assertEqual(self.ran, [["open", address]])
+
+    def test_publish(self):
+        self.home.init(auto=False, standalone=True)
+        pages = self.make_pages()
+        dragged = pages.replace(" ", "\\ ") + " "
+        self.menu("2", "/nonexistent", dragged, "", "", "", "y", "", "0")
+        self.assertEqual(self.ran, [["publish", pages, "--name", "my-pages"]])
+
+    def test_republishing_a_private_site_stays_private(self):
+        self.home.init(auto=False, standalone=True)
+        pages = self.make_pages()
+        key, store = self.home.key(), self.home.store()
+        m, blocks = sl.pack(pages, key, "diary", 1, access="private")
+        for h, b in blocks.items():
+            store.put_block(h, b)
+        store.put_manifest(m)
+        out = self.menu("2", pages, "diary", "", "y", "", "0")      # Enter keeps it private
+        self.assertEqual(self.ran, [["publish", pages, "--name", "diary", "--private"]])
+        self.assertIn("version 2", out)
+
+    def test_publish_refuses_folders_that_would_leak(self):
+        self.home.init(auto=False, standalone=True)
+        pages = self.make_pages()
+        for bad in (self.tmp, self.home.path, os.path.expanduser("~"), os.path.sep):
+            with self.assertRaises(ValueError, msg=bad):
+                self.sm.scan_folder(bad, self.home.path)
+        self.assertEqual(self.sm.scan_folder(pages, self.home.path), (1, 5))
+        with open(os.path.join(pages, "owner.key"), "w") as f:
+            f.write("x")
+        with self.assertRaisesRegex(ValueError, "private key"):
+            self.sm.scan_folder(pages, self.home.path)
+        os.remove(os.path.join(pages, "owner.key"))
+        os.mkdir(os.path.join(pages, ".git"))                       # hidden folders are neither counted nor published
+        with open(os.path.join(pages, ".git", "config"), "w") as f:
+            f.write("x")
+        self.assertEqual(self.sm.scan_folder(pages, self.home.path), (1, 5))
+
+    def test_browser_node(self):
+        from alternet import labsetup
+        out = self.menu("7", "", "", "y", "0")
+        self.assertIn("not installed", out)
+        self.assertEqual(self.ran, [["lab", "install"]])
+        os.mkdir(os.path.join(self.home.path, "lab"))
+        self.menu("7", "", "0")                                     # an existing folder is kept unless asked
+        self.assertEqual(len(self.ran), 1)
+        self.menu("7", "y", "", "y", "0")
+        self.assertEqual(self.ran[-1], ["lab", "install", "--force"])
+        self.assertTrue(labsetup.status(self.home).startswith("lab:"))
+
+    def test_lab_command(self):
+        import contextlib, io
+        from unittest import mock
+        from alternet import cli, labsetup
+        self.home.init(auto=False, standalone=True)
+        with mock.patch.object(labsetup, "run", return_value=False) as run:
+            with self.assertRaises(SystemExit) as done:
+                cli.main(["--home", self.home.path, "lab", "install", "--force"])
+        self.assertEqual(done.exception.code, 1)
+        self.assertEqual(run.call_args.kwargs, {"snapshot": None, "force": True})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["--home", self.home.path, "lab", "status"])
+        self.assertIn("not installed", out.getvalue())
+
+    def test_a_damaged_settings_file_is_reported_not_crashed(self):
+        self.home.init(auto=False, standalone=True)
+        with open(self.home.settings_file, "w") as f:
+            f.write("{")
+        self.assertIn("That did not work", self.menu("8", "0"))
+
+
+class PackagedEntryTests(unittest.TestCase):
+    """packaging/entry.py, without building anything and without opening any window."""
+
+    def setUp(self):
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "packaging", "entry.py")
+        spec = importlib.util.spec_from_file_location("alternet_entry", path)
+        self.entry = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.entry)
+
+    def test_terminal_is_only_opened_for_a_double_clicked_mac_app(self):
+        from unittest import mock
+        app = "/Applications/Alternet.app/Contents/MacOS/alternet"
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(sys, "executable", app):
+            self.assertFalse(self.entry.opened_from_finder(["node"]))
+            with mock.patch.object(self.entry.os, "isatty", return_value=True):
+                self.assertFalse(self.entry.opened_from_finder([]))
+        with mock.patch.object(sys, "platform", "linux"), mock.patch.object(sys, "executable", app):
+            self.assertFalse(self.entry.opened_from_finder([]))
+
+    def test_launcher_script_runs_the_menu_and_removes_itself(self):
+        import shlex, shutil, subprocess
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            program = os.path.join(tmp, "it's here", "alternet")          # a path that needs quoting
+            os.makedirs(os.path.dirname(program))
+            with open(program, "w") as f:
+                f.write('#!/bin/sh\necho "ran $*"\n')
+            os.chmod(program, 0o755)
+            with mock.patch.object(sys, "executable", program), \
+                    mock.patch.object(self.entry.subprocess, "call", return_value=0) as call:
+                self.entry.open_in_terminal()
+            argv = call.call_args.args[0]
+            self.assertEqual(argv[:3], ["/usr/bin/open", "-a", "Terminal"])
+            script = argv[3]
+            self.addCleanup(shutil.rmtree, os.path.dirname(script), True)
+            r = subprocess.run(["/bin/sh", script], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+            self.assertIn("ran setup", r.stdout)
+            self.assertFalse(os.path.exists(os.path.dirname(script)))

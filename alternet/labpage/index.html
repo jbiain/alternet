@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Y-0-X lab</title><link rel="stylesheet" href="xterm.css">
+<meta name="robots" content="noindex"><title>Alternet lab</title><link rel="stylesheet" href="xterm.css">
 <style>body{margin:0;background:#fff;color:#000;font:bold 14px Menlo,Consolas,monospace}#bar{padding:6px 8px}#term{padding:0 8px}#legal{padding:0 8px;color:#555;font-size:12px}/* Pixel screen: a fine white grid, both ways. It is invisible on the white background and cuts the dark
 parts (text, lines, highlight bars) into small square pixels. */
 body::after{content:"";position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:30;
@@ -8,9 +8,10 @@ repeating-linear-gradient(to right,transparent 0,transparent 2px,rgba(255,255,25
 </style></head>
 <body><div id="bar">Experiment: an Alternet node running in this browser. <button id="go">Start (about 43 MB)</button> <button id="menu" hidden>Menu</button> <span id="status"></span></div>
 <div id="term"></div>
-<p id="legal">Experimental. Your keys are created in this browser. Traffic goes through a pipe on y-0-x.com that reaches
-only the Alternet relay. Uses <a href="https://github.com/pithings/unkernel/tree/v0.3.0-261130-3ef745b">unkernel</a>
+<p id="legal">Experimental. Your keys are created in this browser. Traffic goes through a pipe on
+<span id="host">this server</span> that reaches only the Alternet relay. Uses <a href="https://github.com/pithings/unkernel/tree/v0.3.0-261130-3ef745b">unkernel</a>
 (<a href="pkg/LICENSE">GPL-2.0</a>, <a href="pkg/LICENSE-MIT">MIT</a>, <a href="pkg/THIRD-PARTY.md">third-party notices</a>,
 <a href="https://github.com/pithings/unkernel/releases/tag/v0.3.0-261130-3ef745b">sources and release files</a>), the Linux
 kernel, <a href="https://gitlab.alpinelinux.org/alpine/aports">Alpine Linux packages</a>, Reticulum and
-<a href="https://github.com/jbiain/alternet">Alternet</a>.</p><script src="xterm.js"></script><script type="module" src="lab.js"></script></body></html>
+<a href="https://github.com/jbiain/alternet">Alternet</a>, shown with
+xterm.js (<a href="LICENSE-xterm.txt">MIT</a>).</p><script src="xterm.js"></script><script type="module" src="lab.js"></script></body></html>

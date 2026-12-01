@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Alternet
+Comment=Browse, publish and help run a decentralised network
+Exec="@BIN@" setup
+Icon=utilities-terminal
+Terminal=true
+Categories=Network;

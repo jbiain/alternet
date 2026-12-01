@@ -1,9 +1,16 @@
 // Runs a saved Linux machine (unkernel) in this tab. Its only network route is a pipe to the Alternet relay.
 import { createKernel, decodeSnapshot, checkSupport, openDistroDisk } from "./pkg/web.mjs";
+// The address below is only a label that the saved machine dials (see preload.py): the pipe at /lab/relay always ends
+// at the relay next to whichever server sent this page, so it stays the same on every server.
 const RELAY = { host: "178.128.165.25", port: 4242 }, MEM = 192;
 const asked = new URLSearchParams(location.search).get("open") || "";      // ?open=ADDRESS skips the first menu
 const $ = (id) => document.getElementById(id), say = (t) => { $("status").textContent = t; };
 window.lab = { times: {}, output: "", mode: "idle" };
+if (location.host) $("host").textContent = location.host;
+
+// The server's own name for itself (its site.json). Without one the page calls itself Alternet.
+const siteName = fetch("site.json").then((r) => (r.ok ? r.json() : {})).then((c) => (typeof c.name === "string" && c.name.trim()) || "Alternet",
+  () => "Alternet").then((name) => { document.title = name + " lab"; return name; });
 
 function relayBackend() {
   return {
@@ -53,6 +60,7 @@ async function start() {
     const support = await checkSupport();
     if (!support.ok) throw new Error("this browser cannot run it: " + support.problems.join("; "));
     const apps = await (await fetch("apps.json")).json();
+    const name = await siteName;
     const font = innerWidth < 600 ? 11 : 15;
     const cols = Math.max(40, Math.min(100, Math.floor((innerWidth - 16) / (font * 0.62)))), rows = Math.max(16, Math.min(40, Math.floor((innerHeight - 150) / (font * 1.2))));
     const term = new Terminal({ cols, rows, fontSize: font, fontWeight: "bold", fontFamily: "Menlo, Consolas, monospace", minimumContrastRatio: 4.5,
@@ -72,7 +80,7 @@ async function start() {
 
     const items = apps.map((a) => ({ label: a.name, desc: a.desc, command: "open " + a.address }));
     items.push({ label: "linux shell", desc: "the Linux running in this browser (no internet)", command: "shell" });
-    items.push({ label: "back to the website", desc: "y-0-x.com", href: "/" });
+    items.push({ label: "back to the website", desc: location.host, href: "/" });
     let sel = 0, note = "", rowItem = {}, tail = "";
     const pad = (t, n) => (t.length >= n ? t.slice(0, n) : t + " ".repeat(n - t.length));
     const wrap = (t, n) => String(t).split(" ").reduce((l, w) => { const last = l[l.length - 1]; if (last && (last + " " + w).length > n) l.push(w); else l[l.length - 1] = last ? last + " " + w : w; return l; }, [""]);
@@ -84,7 +92,7 @@ async function start() {
       const line = (t, style) => row(" \u2502" + (style || "") + pad(t, inner) + "\x1b[0m\u2502");
       const bar = "\u2500".repeat(inner);
       row(" \u250c" + bar + "\u2510");
-      line("  Y-0-X  /  YOUR OWN NODE", "\x1b[1m"); line("  running in this browser");
+      line("  " + name.toUpperCase() + "  /  YOUR OWN NODE", "\x1b[1m"); line("  running in this browser");
       row(" \u251c" + bar + "\u2524");
       if (note) wrap(note, inner - 4).forEach((l) => line("  " + l, "\x1b[1m"));
       line("");

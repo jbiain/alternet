@@ -1,7 +1,11 @@
 """Optional experiment page at /lab: a saved Linux machine that runs the Alternet client inside the visitor's own
-browser. Off unless <home>/lab/ exists (its files are not part of this repository). Its only network route is a
-WebSocket piped to this machine's Alternet relay, so it cannot be used to reach anything else."""
-import base64, hashlib, os, re, select, socket, threading, time
+browser. Off unless <home>/lab/ exists (alternet/labsetup.py assembles it; the third-party files are not part of this
+repository). Its only network route is a WebSocket piped to this machine's Alternet relay, so it cannot be used to
+reach anything else.
+
+The saved machine was told to connect to a fixed address (see browser-node/preload.py). That address is only a label:
+the page turns the connection into the WebSocket, and this module always sends it to RELAY below, on this machine."""
+import base64, hashlib, json, os, re, select, socket, threading, time
 from .webterm import GUID, _frame, _parse, apps_json
 
 RELAY = ("127.0.0.1", 4242)
@@ -10,7 +14,7 @@ downloads = threading.BoundedSemaphore(8)
 _lock, _pipes = threading.Lock(), {}                       # client address -> open pipes
 SAFE = re.compile(r"^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\Z")   # no dot-files, no ".."
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
-         ".wasm": "application/wasm", ".md": "text/plain; charset=utf-8"}
+         ".wasm": "application/wasm", ".md": "text/plain; charset=utf-8", ".txt": "text/plain; charset=utf-8"}
 CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
        "connect-src 'self' ws: wss: data: blob:; worker-src 'self' blob:; img-src 'self' data:; base-uri 'none'; "
        "form-action 'none'; frame-ancestors 'none'")
@@ -22,6 +26,26 @@ def _empty(h, code, extra=()):
         h.send_header(k, v)
     h.send_header("Content-Length", "0")
     h.end_headers()
+
+
+def _json(h, text):
+    data = text.encode()
+    h.send_response(200)
+    for k, v in (("Content-Type", "application/json"), ("Content-Length", str(len(data))), ("Cache-Control", "no-store"),
+                 ("X-Robots-Tag", "noindex, nofollow")):
+        h.send_header(k, v)
+    h.end_headers()
+    if not getattr(h, "_head_only", False):
+        h.wfile.write(data)
+
+
+def _site_json(home):
+    """Only the gate's public name: nothing else from its configuration is needed by the page."""
+    try:
+        from . import siteconf
+    except ImportError:
+        return "{}"                                        # the page then uses its own neutral name
+    return json.dumps({"name": siteconf.load(home)["name"]})
 
 
 def handle_get(h, path):
@@ -37,14 +61,10 @@ def handle_get(h, path):
         return True
     name = path[len("/lab/"):] or "index.html"
     if name == "apps.json":                                # the same launcher list as the main page
-        data = apps_json(h.server.home).encode()
-        h.send_response(200)
-        for k, v in (("Content-Type", "application/json"), ("Content-Length", str(len(data))), ("Cache-Control", "no-store"),
-                     ("X-Robots-Tag", "noindex, nofollow")):
-            h.send_header(k, v)
-        h.end_headers()
-        if not getattr(h, "_head_only", False):
-            h.wfile.write(data)
+        _json(h, apps_json(h.server.home))
+        return True
+    if name == "site.json":
+        _json(h, _site_json(h.server.home))
         return True
     full = os.path.realpath(os.path.join(root, name))
     if not SAFE.match(name) or not full.startswith(os.path.realpath(root) + os.sep) or not os.path.isfile(full):

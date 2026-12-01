@@ -11,6 +11,7 @@ to infer anything.
 git clone https://github.com/jbiain/alternet.git
 cd alternet
 python3 -m venv .venv
+.venv/bin/pip install --upgrade pip     # old pip (as shipped with macOS) cannot do the next step
 .venv/bin/pip install -e .
 ```
 

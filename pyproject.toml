@@ -21,4 +21,4 @@ alternet = "alternet.cli:main"
 packages = ["alternet"]
 
 [tool.setuptools.package-data]
-alternet = ["web/*"]
+alternet = ["web/*", "labpage/*"]

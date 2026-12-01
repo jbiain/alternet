@@ -7,3 +7,6 @@ node.identity
 owner.key
 *.altbundle
 .alternet/
+/build/
+packaging/build/
+packaging/dist/

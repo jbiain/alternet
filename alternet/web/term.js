@@ -1,7 +1,9 @@
 (function () {
   var screenEl = document.getElementById("screen"), status = document.getElementById("status");
-  var apps = [];
+  var apps = [], SITE = {};
   try { apps = JSON.parse(document.getElementById("apps").textContent) || []; } catch (e) {}
+  try { SITE = JSON.parse(document.getElementById("site").textContent) || {}; } catch (e) {}   // who runs this gate
+  var NAME = SITE.name || "Alternet", ABOUT = SITE.about || [], LEGAL = SITE.legal || [], HARDWARE = SITE.hardware || [];
   var touch = matchMedia("(pointer: coarse)").matches, cols, rows, font;
   function size() {
     font = innerWidth < 600 ? 12 : 15;
@@ -18,14 +20,9 @@
   var enc = new TextEncoder(), ws = null, mode = "menu", sel = 0, note = "", typed = "", rowItem = {}, ctrl = false, ctrlKey = null, splash = null;
   var GITHUB = "https://github.com/jbiain/alternet";
   var PAGES = {
-    hardware: ["A modular computer system, in development.", "Coming soon."],
-    about: ["Computers you own, networks you control.",
-            "Y-0-X is a UK company working on software and hardware.",
-            "Our ambition is to develop and deliver innovative computing solutions across international markets.",
-            "Contact: we@y-0-x.com",
-            "Y-O-X LTD, registered in England and Wales, company number 16012843.",
-            "Registered office: 4th Floor, 100 Fenchurch Street, London, England, EC3M 5JD."]
+    about: [].concat(SITE.tagline || [], ABOUT, SITE.contact ? ["Contact: " + SITE.contact] : [], LEGAL)
   };
+  if (HARDWARE.length) PAGES.hardware = HARDWARE;
   function entry(label, desc, run, head) { return {label: label, desc: desc, run: run, head: head}; }
   function link(url) { return function () { location.href = url; }; }
   var software = apps.map(function (a) { return entry(a.name, a.desc, function () { connect(a.address); }); });
@@ -38,12 +35,12 @@
     entry("for AI agents", "plain-text description", link("/llms.txt")),
     entry("< back", "", function () { go("home"); }, " "));
   var MENUS = {
-    home: [entry("software", "Alternet, our open-source terminal-first network", function () { go("software"); }),
-           entry("hardware", "a modular computer system, coming soon", function () { go("hardware"); }),
-           entry("about", "who we are", function () { go("about"); }),
-           entry("contact", "we@y-0-x.com", link("mailto:we@y-0-x.com"))],
+    home: [entry("software", SITE.software_blurb || "", function () { go("software"); })],
     software: software
   };
+  if (PAGES.hardware) MENUS.home.push(entry("hardware", SITE.hardware_blurb || "", function () { go("hardware"); }));
+  MENUS.home.push(entry("about", SITE.about_blurb || "", function () { go("about"); }));
+  if (SITE.contact) MENUS.home.push(entry("contact", SITE.contact, link("mailto:" + SITE.contact)));
   var view = "home", items = MENUS.home;
   function show(name) {
     if (!MENUS[name] && !PAGES[name]) name = "home";
@@ -67,17 +64,19 @@
     });
     return lines;
   }
+  // Nothing drawn may carry control characters: they would be obeyed as terminal commands.
+  function clean(s) { return String(s).replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ""); }
   function pad(s, n) { s = String(s); return s.length >= n ? s.slice(0, n) : s + new Array(n - s.length + 1).join(" "); }
   function draw() {
     var w = Math.max(30, Math.min(cols - 2, 92)), inner = w - 2, narrow = inner < 88, out = "\x1b[2J\x1b[3J\x1b[H\x1b[?25l\r\n", n = 1;
     rowItem = {};
     function row(t) { out += t + "\r\n"; n++; }
-    function line(t, style) { row(" \u2502" + (style || "") + pad(t, inner) + "\x1b[0m\u2502"); }
+    function line(t, style) { row(" \u2502" + (style || "") + pad(clean(t), inner) + "\x1b[0m\u2502"); }
     function text(t, style) { wrap(t, inner - 4).forEach(function (l) { line("  " + l, style); }); }
     var bar = new Array(inner + 1).join("\u2500");
     row(" \u250c" + bar + "\u2510");
-    text(view === "home" ? "Y-0-X" : "Y-0-X  /  " + view.toUpperCase(), "\x1b[1m");
-    if (view === "home") text("Computers you own, networks you control.");
+    text(view === "home" ? NAME : NAME + "  /  " + view.toUpperCase(), "\x1b[1m");
+    if (view === "home" && SITE.tagline) text(SITE.tagline);
     row(" \u251c" + bar + "\u2524");
     if (note) { line(""); text(note, "\x1b[1m"); }
     line("");
@@ -234,10 +233,10 @@
     setTimeout(function () { el.remove(); }, 400);
   }
   var open = new URLSearchParams(location.search).get("open"), seen = false;
-  try { seen = sessionStorage.getItem("y0x-splash") === "1"; sessionStorage.setItem("y0x-splash", "1"); } catch (e) {}
-  if (!open && !location.hash && !seen) {
+  try { seen = sessionStorage.getItem("alternet-splash") === "1"; sessionStorage.setItem("alternet-splash", "1"); } catch (e) {}
+  if (SITE.splash && !open && !location.hash && !seen) {
     splash = document.createElement("div");
-    splash.id = "splash"; splash.textContent = "Y-0-X";
+    splash.id = "splash"; splash.textContent = SITE.splash;
     splash.addEventListener("click", dismiss);
     document.body.appendChild(splash);
     setTimeout(dismiss, 1800);
