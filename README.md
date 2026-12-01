@@ -1,9 +1,28 @@
 # Alternet Core 0.1
 
-A small command-line tool for publishing **signed, content-addressed text sites** and replicating
-them between nodes, with no central server. Terminal-first: no browser, no HTTP.
+A terminal-first network of **signed, content-addressed text sites and terminal apps**, replicated between
+ordinary computers with no central server. Alternet is a [Y-0-X](https://y-0-x.com/) project.
 
-**Live demo, no install needed:** https://y-0-x.com/ (public gateway and relay)
+## Try it
+
+| Where | What runs where | Install |
+|---|---|---|
+| [y-0-x.com](https://y-0-x.com/) | the gateway runs the client; your browser is the screen | nothing |
+| [y-0-x.com/lab](https://y-0-x.com/lab/) (experimental) | **the client runs in your browser**, on a Linux kernel compiled to WebAssembly | nothing, about 43 MB download |
+| your own computer | a full node: publish, serve, pin, host apps | `curl -fsSL https://y-0-x.com/install.sh \| sh` |
+
+## New: your own node in a browser tab
+
+- **Your keys are made on your device.** On the ordinary web terminal the gateway operator can see your session. In
+  the lab the server only forwards encrypted traffic to the relay.
+- **Nothing to install**, on a computer or a phone: the same `alternet open` client as on the command line.
+- **Lighter on the server:** a visitor needs a network pipe, not a client process on the gateway.
+- **A local Linux shell** with about 300 commands and Python.
+
+Know the limits: the page is code our server sends you, so you trust it; the server still sees when you connect and how
+much you send, and an app's host sees what you do in that app; it works only online, through our relay; it needs a few
+hundred MB of memory; your identity is lost when you reload. Details and pending work:
+[docs/018-browser-node.md](docs/018-browser-node.md). Source and build: [browser-node/](browser-node/).
 
 Status: prototype. Reticulum is used only as the network carrier; the signing, content addressing, store
 and bundles (`alternet/site.py`) have no network dependency.
@@ -12,10 +31,11 @@ and bundles (`alternet/site.py`) have no network dependency.
 
 Does: sign a directory of `.txt`/`.md` pages; announce it; let other nodes fetch it over an encrypted
 link, verify every block and the signature, store it, serve it onward, and keep it updated; export and
-import a site as one file for USB/SD.
+import a site as one file for USB/SD; serve sites to browsers through a gateway; host sandboxed terminal apps; sync
+signed chat feeds; give sites local names and word aliases.
 
-Does not (yet): encrypted private content, names (you use a 32-character site ID), a browser gateway, or reaching nodes behind NAT on
-other networks. See "Limits" below.
+Does not (yet): encrypted private content at rest, globally unique readable names, or reaching nodes behind NAT without
+a relay. See "Limits" below.
 
 ## Install
 
@@ -189,8 +209,9 @@ as an API key are typed by the visitor, held in memory only and never stored by 
 kept on the visitor's side (up to 8 MB). Terminal output is filtered so an app cannot use escape sequences to
 read your clipboard or query your terminal.
 
-A browser works too: open `/terminal` on a gateway (for example https://y-0-x.com/terminal), paste an app address, and the
-terminal runs in the page. On a public gateway the operator can see your session; run `alternet gateway` locally for private use.
+A browser works too: a gateway's home page (for example https://y-0-x.com/) is a terminal menu; pick an app or paste an
+address, and the terminal runs in the page. On a public gateway the operator can see your session; run `alternet gateway`
+locally for private use, or try the browser node at `/lab/`.
 
 ## Demo 8: sharing connectivity and keeping storage in check
 
@@ -246,10 +267,11 @@ python -m unittest tests.test_network       # about 4 minutes: three_nodes.py, p
 - **Access control is coarse.** Public sites are readable by anyone who can reach your node. Private sites are limited to trusted peers (Demo 5) but are not encrypted at rest.
 - **NAT:** direct connections need a reachable address. Across networks use a relay (Demo 4); hole punching is future work.
 - **Relays you do not control may stop forwarding your announcements.** Reticulum relays rate-limit announces per destination (default 1 per hour with 5 spare) and then block that node for about an hour. Alternet nodes announce politely (short burst at start, on changes, then every 30 s by default) and relays set up with `init --relay` relax the limit, but a stock Reticulum relay may still block you. `SITEID@NODEADDRESS` does not depend on announcements, so use it with third-party relays.
-- **No names.** Sites are identified by a 32-character hex ID. There is no discovery or search beyond what connected peers announce.
+- **Names are local.** A site is identified by a 32-character hex ID; petnames, followed directories and 4-word aliases are conveniences (see `docs/017`). There is no search beyond what connected peers announce.
+- **Reticulum version:** `rns` is held below 1.6.1, which broke fetching between nodes in our tests.
 - A node announces at most 8 sites. Pins fetch updates only while `alternet node` runs.
 - Old blocks are not garbage-collected after you publish a new version (`alternet gc` evicts whole sites by last use).
-- **Apps:** sandboxing needs bubblewrap on Linux (Ubuntu 24.04 also needs an AppArmor `userns` profile) or macOS Seatbelt; Windows is refused. No per-session CPU/memory limits yet. Apps with shared live state (chat rooms, games) are not solved.
+- **Apps:** sandboxing needs bubblewrap on Linux (Ubuntu 24.04 also needs an AppArmor `userns` profile) or macOS Seatbelt; Windows is refused. No per-session CPU/memory limits yet. Shared live state is limited to a per-app shared folder and signed feeds (`docs/015`).
 - Several nodes on one machine: use `init --standalone` and different `--home` directories, as the demos do. In the default shared mode, two different homes on one machine confuse Reticulum's local instance.
 - Phones: iOS has no auto-discovery and suspends apps in the background; treat phones as clients and occasional peers.
 - Pure-Python Ed25519 (used when `cryptography` is missing) is slower and not hardened against timing attacks.
@@ -262,8 +284,8 @@ below, it also fetches and verifies any public site id on demand over the networ
 locally - a real gate to the whole network. Private sites never appear in a listing and are refused even by
 direct link, because the gateway has no peer identity to check trust against (same as a browser visitor).
 
-**Try the live one, no install at all:** https://y-0-x.com/ - type any public site id, or use the
-form to open one you don't have locally.
+**Try the live one, no install at all:** the home page is a terminal menu; https://y-0-x.com/bbs lists sites and opens any public
+site id, even one the gateway does not hold yet.
 
 **Run your own:**
 
