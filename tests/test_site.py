@@ -151,7 +151,7 @@ class GatewayTests(unittest.TestCase):
                 conn.request("GET", "/s/%s/index.md" % pub["body"]["site"])
                 r = conn.getresponse()
                 body = r.read().decode()
-                self.assertIn('<a href="/s/%s/about.txt">about.txt</a>' % pub["body"]["site"], body)
+                self.assertIn('<a href="/s/%s/about.md">about.md</a>' % pub["body"]["site"], body)
             finally:
                 srv.shutdown()
 

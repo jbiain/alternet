@@ -110,7 +110,7 @@ alternet publish examples/sample-site --name alice
 alternet sites                              # shows the 32-character site ID
 alternet ls <id-prefix>                     # list pages
 alternet read <id-prefix>                   # prints index.md (or the first page)
-alternet read <id-prefix> about.txt
+alternet read <id-prefix> about.md
 ```
 
 Publishing again with the same name makes version 2, 3, ... Use `--home DIR` (or `ALTERNET_HOME`) to
