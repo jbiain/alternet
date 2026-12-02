@@ -20,6 +20,8 @@ draws them), and callers must still escape the text for HTML.
   founder               name of the person behind this gate
   founder_link          an https:// page about them
   related               list of lines about related organisations
+  own_site              name of a signed site on Alternet that tells this gate's own story ("" for none)
+  how                   list of paragraphs for the "how it works" page (a default is built in)
   hardware              list of paragraphs; empty means there is no hardware page or menu entry
   hardware_blurb        menu description of "hardware"
   hardware_description  meta description of /hardware
@@ -36,8 +38,8 @@ _BIDI = set("‪‫‬‭‮⁦⁧⁨⁩")
 TEXT = {"name": 60, "tagline": 160, "splash": 40, "intro": 300, "about_blurb": 160, "about_link": 40,
         "about_description": 300, "hardware_blurb": 160, "hardware_description": 300, "software_blurb": 160,
         "software_text": 1000, "software_description": 300, "legal_name": 120, "company_number": 20,
-        "founder": 80}
-LISTS = {"about": (20, 1000), "legal": (10, 300), "hardware": (20, 1000), "related": (5, 300)}          # (max items, max length each)
+        "founder": 80, "own_site": 60}
+LISTS = {"about": (20, 1000), "legal": (10, 300), "hardware": (20, 1000), "related": (5, 300), "how": (12, 1000)}          # (max items, max length each)
 
 DEFAULTS = {
     "name": "Alternet",
@@ -54,6 +56,20 @@ DEFAULTS = {
     "company_number": "",
     "founder": "",
     "founder_link": "",
+    "own_site": "",
+    "how": [
+        "This page is a terminal. Alternet is a network of signed text sites and small terminal apps that are copied "
+        "between ordinary computers. Anyone can run a gate like this one, so a plain web browser can read and try it.",
+        "Signed sites: every site is signed by its owner and every page is checked against its hash before you see it. "
+        "A copy held by a stranger is as trustworthy as the original, so a site stays up when its owner's computer is off.",
+        "Why a Linux kernel: the apps people want to run (a shell, a chat, a file manager) are ordinary Linux programs. "
+        "To let you try them with nothing to install, the browser lab runs a real Linux kernel, compiled to WebAssembly "
+        "(the unkernel project), inside this page. It is a whole computer that lives in your browser tab: isolated from "
+        "your own machine, gone when you close the tab, and joined to the network only through this gate's relay.",
+        "On your own computer the same apps run in an operating-system sandbox instead, so a host never sees your data.",
+        "To join in, install Alternet from the menu: a node can publish sites, hold copies for friends, or run a gate "
+        "of its own. Source and licences are public.",
+    ],
     "related": [],
     "hardware": [],
     "hardware_blurb": "",

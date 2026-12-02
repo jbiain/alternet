@@ -43,6 +43,7 @@ a verified copy held by another node keeps it readable when the original host is
 %(hardware)s
 ## Key links
 - Home: %(base)s/
+- How it works: %(base)s/how  (plain text: %(base)s/how.txt)
 - About: %(base)s/about  (plain text: %(base)s/about.txt)
 - Contact: %(base)s/contact  (plain text: %(base)s/contact.txt)
 - Known publicly-listed sites (opt-in only, not a full index of the network): %(base)s/directory
@@ -348,7 +349,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/sitemap.xml":
             base = self._base()
             hardware = ["/hardware"] if siteconf.load(home)["hardware"] else []
-            urls = [base + p for p in ["/", "/software", *hardware, "/about", "/contact", "/bbs", "/directory", "/llms.txt"]]
+            urls = [base + p for p in ["/", "/software", *hardware, "/about", "/contact", "/how", "/bbs", "/directory", "/llms.txt"]]
             for sid in store.sites():
                 body = store.info(sid)
                 if not body or not body.get("listed") or store.is_private(sid):
@@ -373,6 +374,15 @@ class Handler(BaseHTTPRequestHandler):
                     if os.path.exists(full):
                         tf.add(full, arcname=name, filter=lambda ti: None if "__pycache__" in ti.name else ti)
             self._send(buf.getvalue(), ctype="application/gzip")
+            return
+        if path in ("/how", "/how.txt"):
+            conf = siteconf.load(home)
+            if path == "/how.txt":
+                self._send("How it works\n\n" + "\n\n".join(conf["how"]) + "\n", ctype="text/plain; charset=utf-8")
+            else:
+                self._html("How it works", "<h2>How it works</h2>" + _paragraphs(conf["how"]) +
+                           "<p><a href='/#software'>Try it in your browser</a></p>", desc=conf["how"][0] if conf["how"] else None,
+                           heading=conf["name"])
             return
         if path in ("/about.txt", "/contact.txt"):
             conf = siteconf.load(home)

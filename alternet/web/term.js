@@ -20,30 +20,37 @@
   var enc = new TextEncoder(), ws = null, mode = "menu", sel = 0, note = "", typed = "", rowItem = {}, ctrl = false, ctrlKey = null, splash = null;
   var GITHUB = "https://github.com/jbiain/alternet";
   var PAGES = {
-    about: [].concat(SITE.tagline || [], ABOUT, SITE.contact ? ["Contact: " + SITE.contact] : [], LEGAL)
+    about: [].concat(SITE.tagline || [], ABOUT, LEGAL),
+    contact: [].concat(SITE.contact ? ["Contact: " + SITE.contact] : [], SITE.founder ? ["Founder: " + SITE.founder + (SITE.founder_link ? " (" + SITE.founder_link + ")" : "")] : [],
+                       LEGAL, SITE.related || [])
   };
+  if (SITE.how && SITE.how.length) PAGES.how = SITE.how;
   if (HARDWARE.length) PAGES.hardware = HARDWARE;
   function entry(label, desc, run, head) { return {label: label, desc: desc, run: run, head: head}; }
   function link(url) { return function () { location.href = url; }; }
-  var software = [
-    entry("browse", "read sites published on Alternet, right here", function () { loadSite("bbs", "", false); }, "Alternet - the network behind this gate"),
-    entry("all sites", "the list of sites this gate holds", link("/bbs")),
-    SITE.lab ? entry("browser lab", "a whole Linux computer in this page, on the network", link("/lab/")) : null,
-    entry("open an address...", "type a site name or address, or an app address", function () { mode = "input"; typed = ""; draw(); term.focus(); })
-  ].concat(apps.map(function (a, i) { return entry(a.name, a.desc, function () { connect(a.address); }, i ? undefined : "Try an app now"); }));
+  function ask() { mode = "input"; typed = ""; draw(); term.focus(); }
+  var software = apps.map(function (a, i) { return entry(a.name, a.desc, function () { connect(a.address); }, i ? undefined : "Sandboxed apps: try one now"); });
   software.push(
     entry("get Alternet", "install it on your own computer", function () { note = "Run this in a terminal:  curl -fsSL " + location.origin + "/install.sh | sh"; draw(); }, "Join in"),
+    entry("all sites", "the list of sites this gate holds", link("/bbs")),
     entry("source on GitHub", GITHUB.replace("https://", ""), link(GITHUB)),
     entry("for AI agents", "plain-text description", link("/llms.txt")),
     entry("< back", "", function () { go("home"); }, " "));
-  software = software.filter(Boolean);
   var MENUS = {
-    home: [entry("Alternet", "the other internet: browse it, try it, join it", function () { go("software"); })],
+    home: [
+      entry("search or open...", "a site name or address, or an app", ask, "Alternet, the other internet. Try it:"),
+      entry("browse", "read sites published on Alternet, right here", function () { loadSite("bbs", "", false); }),
+      SITE.lab ? entry("browser lab", "a Linux computer inside this page, on the network", link("/lab/")) : null,
+      entry("apps and more", "chat, files, install, source", function () { go("software"); })
+    ],
     software: software
   };
+  if (PAGES.how) MENUS.home.push(entry("how it works", "what this is, and why a Linux kernel", function () { go("how"); }, "Learn more"));
+  if (SITE.own_site) MENUS.home.push(entry(NAME + " on Alternet", "this company as a signed site, read over Alternet", function () { loadSite(SITE.own_site, "", false); }));
+  MENUS.home.push(entry("about", SITE.about_blurb || "", function () { go("about"); }, NAME));
   if (PAGES.hardware) MENUS.home.push(entry("hardware", SITE.hardware_blurb || "", function () { go("hardware"); }));
-  MENUS.home.push(entry("about", SITE.about_blurb || "", function () { go("about"); }));
-  if (SITE.contact) MENUS.home.push(entry("contact", SITE.contact, link("mailto:" + SITE.contact)));
+  if (PAGES.contact.length) MENUS.home.push(entry("contact", SITE.contact || "who runs this gate", function () { go("contact"); }));
+  MENUS.home = MENUS.home.filter(Boolean);
   var view = "home", items = MENUS.home;
   function show(name) {
     if (!MENUS[name] && !PAGES[name]) name = "home";
@@ -79,8 +86,9 @@
     function text(t, style) { wrap(t, inner - 4).forEach(function (l) { line("  " + l, style); }); }
     var bar = new Array(inner + 1).join("\u2500");
     row(" \u250c" + bar + "\u2510");
-    text(view === "home" ? NAME : NAME + "  /  " + (view === "software" ? "ALTERNET" : view === "read" ? "BROWSE" : view.toUpperCase()), "\x1b[1m");
+    text(view === "home" ? NAME : NAME + "  /  " + (view === "software" ? "ALTERNET" : view === "read" ? "BROWSE" : view === "how" ? "HOW IT WORKS" : view.toUpperCase()), "\x1b[1m");
     if (view === "home" && SITE.tagline) text(SITE.tagline);
+    if (view === "home" && SITE.intro) text(SITE.intro, "\x1b[90m");
     row(" \u251c" + bar + "\u2524");
     if (note) { line(""); text(note, "\x1b[1m"); }
     line("");
@@ -154,7 +162,7 @@
       }, function (err) {
         if (from === "input" && !page) { connect(ref); return; }     // not a site: maybe a terminal app address
         if (R && (from === "read" || from === "input")) mode = "read";
-        else { mode = "menu"; view = "software"; items = MENUS.software; }
+        else { mode = "menu"; view = from === "menu" && view === "home" ? "home" : "software"; items = MENUS[view]; }
         note = "Could not open that: " + clean(err.message === "404" ? "no public site or page with that name was found" : "the gate could not reach it") + ".";
         draw();
       });
@@ -224,7 +232,7 @@
     if (mode === "loading") return;
     if (mode === "read") {
       var n = R.links.length;
-      if (d === "\x1b" || d === "q") { R = null; trail = []; view = "software"; items = MENUS.software; sel = 0; mode = "menu"; note = ""; draw(); }
+      if (d === "\x1b" || d === "q") { R = null; trail = []; view = "home"; items = MENUS.home; sel = 0; mode = "menu"; note = ""; history.replaceState(null, "", "/"); draw(); }
       else if (d === "b" || d === "\x7f" || d === "\x1b[D") { var t = trail.pop(); if (t) loadSite(t.ref, t.page, true); }
       else if (d === "g") { mode = "input"; typed = ""; draw(); term.focus(); }
       else if (n && (d === "\x1b[B" || d === "\x1bOB" || d === "j" || d === "\t")) { sel = (sel + 1) % n; draw(); }
