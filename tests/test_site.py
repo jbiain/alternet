@@ -152,6 +152,16 @@ class GatewayTests(unittest.TestCase):
                 r = conn.getresponse()
                 body = r.read().decode()
                 self.assertIn('<a href="/s/%s/about.md">about.md</a>' % pub["body"]["site"], body)
+                conn.request("GET", "/s/%s/index.md?format=json" % pub["body"]["site"])     # the in-page reader
+                r = conn.getresponse()
+                got = json.loads(r.read().decode())
+                self.assertEqual((r.status, got["page"], got["site"]), (200, "index.md", pub["body"]["site"]))
+                self.assertIn("about.md", got["pages"])
+                self.assertIn("sandbox", r.getheader("Content-Security-Policy"))
+                conn.request("GET", "/s/%s/index.md?format=json" % priv["body"]["site"])
+                r = conn.getresponse()
+                self.assertEqual(r.status, 404)
+                r.read()
             finally:
                 srv.shutdown()
 

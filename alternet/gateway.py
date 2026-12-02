@@ -411,7 +411,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if named != ref:
                     self.send_response(302)
-                    self.send_header("Location", "/s/" + urllib.parse.quote(named, safe="@") + "/" + sub)
+                    self.send_header("Location", "/s/" + urllib.parse.quote(named, safe="@") + "/" + sub + ("?" + query if query else ""))
                     self.end_headers()
                     return
             sid = store.resolve(site) or site
@@ -445,6 +445,12 @@ class Handler(BaseHTTPRequestHandler):
                 data = store.read(sid, page)
             except ValueError:
                 self._html("Incomplete", "<h1>Incomplete</h1><p>This site is not fully replicated here yet.</p>", 503)
+                return
+            if page.endswith(PAGE_EXTS) and "format=json" in query:       # for the in-page reader of the terminal
+                self._send(json.dumps({"site": sid, "version": body["version"], "page": page,
+                                       "pages": sorted(p for p in body["files"] if p.endswith(PAGE_EXTS)),
+                                       "text": data.decode("utf-8", "replace")[:200000]}),
+                           ctype="application/json", csp=FILE_CSP)
                 return
             if page.endswith(PAGE_EXTS):
                 pages = "".join('<li><a href="/s/%s/%s">%s</a></li>' % (sid, p, html.escape(p))
