@@ -15,6 +15,11 @@ draws them), and callers must still escape the text for HTML.
   about_description     meta description of /about
   contact               email address ("" for none)
   legal                 list of lines (company name, number, registered office, ...)
+  legal_name            the registered company name
+  company_number        its registration number
+  founder               name of the person behind this gate
+  founder_link          an https:// page about them
+  related               list of lines about related organisations
   hardware              list of paragraphs; empty means there is no hardware page or menu entry
   hardware_blurb        menu description of "hardware"
   hardware_description  meta description of /hardware
@@ -30,8 +35,9 @@ _BIDI = set("‪‫‬‭‮⁦⁧⁨⁩")
 
 TEXT = {"name": 60, "tagline": 160, "splash": 40, "intro": 300, "about_blurb": 160, "about_link": 40,
         "about_description": 300, "hardware_blurb": 160, "hardware_description": 300, "software_blurb": 160,
-        "software_text": 1000, "software_description": 300}
-LISTS = {"about": (20, 1000), "legal": (10, 300), "hardware": (20, 1000)}          # (max items, max length each)
+        "software_text": 1000, "software_description": 300, "legal_name": 120, "company_number": 20,
+        "founder": 80}
+LISTS = {"about": (20, 1000), "legal": (10, 300), "hardware": (20, 1000), "related": (5, 300)}          # (max items, max length each)
 
 DEFAULTS = {
     "name": "Alternet",
@@ -44,6 +50,11 @@ DEFAULTS = {
     "about_link": "about",
     "contact": "",
     "legal": [],
+    "legal_name": "",
+    "company_number": "",
+    "founder": "",
+    "founder_link": "",
+    "related": [],
     "hardware": [],
     "hardware_blurb": "",
     "software_blurb": "the open-source terminal-first network",
@@ -92,6 +103,9 @@ def load(home):
     contact = data.get("contact")
     if isinstance(contact, str) and EMAIL.match(contact):
         conf["contact"] = contact
+    link = data.get("founder_link")
+    if isinstance(link, str) and re.match(r"https://[A-Za-z0-9.-]{1,253}(/[A-Za-z0-9._~%/?=&+-]{0,200})?\Z", link):
+        conf["founder_link"] = link
     conf.setdefault("splash", conf["name"])
     conf.setdefault("about_description", "%s: %s" % (conf["name"], conf["tagline"]) if conf["tagline"] else conf["name"])
     conf.setdefault("hardware_description", conf["hardware_blurb"] or "%s hardware." % conf["name"])

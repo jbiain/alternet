@@ -23,7 +23,7 @@ PAGE = """<!doctype html><html><head><meta charset='utf-8'><meta name='viewport'
 <div id='bar'><span id='status'></span></div>
 <div id='screen'><div id='term'></div></div>
 <div id='keys'></div>
-<noscript><p style='padding:1em'><!--INTRO--> <a href='/software'>Software</a>, <!--HARDWARE--><a href='/about'><!--ABOUT--></a>.
+<noscript><p style='padding:1em'><!--INTRO--> <a href='/software'>Software</a>, <!--HARDWARE--><a href='/about'><!--ABOUT--></a>, <a href='/contact'>contact</a>.
 Alternet is a terminal-first network. This page needs JavaScript to run the in-browser terminal.
 Without it: <a href='/bbs'>read the sites</a>, <a href='/llms.txt'>plain-text overview</a>, or install the client:
 <code>curl -fsSL /install.sh | sh</code>.</p></noscript>

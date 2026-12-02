@@ -1019,7 +1019,7 @@ class GatewayContentSafetyTests(unittest.TestCase):
 
 class SiteConfTests(unittest.TestCase):
     COMPANY = ("y-0-x", "y-o-x", "16012843", "fenchurch", "modular computer", "uk company")
-    PAGES = ("/", "/about", "/software", "/hardware", "/bbs", "/directory", "/sitemap.xml", "/llms.txt", "/nope")
+    PAGES = ("/", "/about", "/software", "/hardware", "/bbs", "/directory", "/sitemap.xml", "/llms.txt", "/contact", "/contact.txt", "/about.txt", "/nope")
 
     def _fetch(self, conf=None):
         """{path: (status, text)} from a gateway whose site.json holds `conf` (a dict, or raw text)."""
@@ -1077,7 +1077,7 @@ class SiteConfTests(unittest.TestCase):
         home = got["/"][1]
         self.assertIn("<title>Acme Gate</title>", home)
         self.assertIn("Acme intro. <a href='/software'>Software</a>, <a href='/hardware'>hardware</a>, "
-                      "<a href='/about'>about us</a>.", home)
+                      "<a href='/about'>about us</a>, <a href='/contact'>contact</a>.", home)
         conf = self._page_conf(home)
         self.assertEqual((conf["splash"], conf["hardware"]), ("Acme Gate", ["A widget."]))
         about = got["/about"][1]
@@ -1092,6 +1092,22 @@ class SiteConfTests(unittest.TestCase):
         self.assertIn("http://gate.test/hardware", got["/sitemap.xml"][1])
         self.assertIn("href='/hardware'", got["/bbs"][1])
 
+    def test_operator_facts_reach_llms_contact_and_markup(self):
+        got = self._fetch({"name": "Acme", "legal_name": "Acme Ltd", "company_number": "123", "founder": "Jo Doe",
+                           "founder_link": "https://jo.example/", "contact": "hi@acme.example",
+                           "related": ["A sister company, Beta (https://beta.example/), works on film."],
+                           "hardware": ["In development, not for sale."]})
+        llms = got["/llms.txt"][1]
+        for needle in ("## Operator", "Acme Ltd", "Company number: 123", "Founder: Jo Doe (https://jo.example/)",
+                       "hi@acme.example", "Beta", "## Hardware", "not for sale", "Apache License 2.0"):
+            self.assertIn(needle, llms)
+        self.assertNotIn("no company", llms)
+        self.assertEqual(got["/contact"][0], 200)
+        self.assertIn("mailto:hi@acme.example", got["/contact"][1])
+        self.assertIn('"@type": "Organization"', got["/contact"][1])
+        self.assertIn('"legalName": "Acme Ltd"', got["/contact"][1])
+        self.assertIn("Founder: Jo Doe", got["/contact.txt"][1])
+
     def test_hostile_values_are_escaped(self):
         evil = "</script><script>alert(1)</script><img src=x onerror='a()'><!--APPS-->\x1b]0;x\x07\x9b\ud800"
         conf = {k: evil for k in ("name", "tagline", "splash", "intro", "about_blurb", "about_link",
@@ -1100,9 +1116,11 @@ class SiteConfTests(unittest.TestCase):
         conf.update(about=[evil], legal=[evil], hardware=[evil], contact="a@b.example'><script>alert(1)</script>")
         got = self._fetch(conf)
         for path, (status, text) in got.items():
+            self.assertNotIn("\x1b", text, path)
+            if path.endswith(".txt"):                                       # served as text/plain with nosniff
+                continue
             self.assertNotIn("<script>alert", text, path)
             self.assertNotIn("<img", text, path)
-            self.assertNotIn("\x1b", text, path)
             self.assertNotIn("mailto:", text, path)
         for p in ("/", "/about", "/software", "/hardware"):
             self.assertEqual(got[p][0], 200, p)
