@@ -38,7 +38,7 @@
     entry("< back", "", function () { go("home"); }, " "));
   var MENUS = {
     home: [
-      SITE.lab ? entry("browser lab", "a Linux computer in this tab: desktop browser, about 40 MB to start", link("/lab/"), "Try it now. Nothing to install.") : null,
+      SITE.lab ? entry("browser lab", "a Linux computer in this tab (desktop, ~40 MB)", link("/lab/"), "Try it now. Nothing to install.") : null,
       entry("sandboxed apps", "chat, files and more, running on this gate", function () { go("software"); }, SITE.lab ? undefined : "Try it now. Nothing to install."),
       entry("search or open...", "a site name or address, or an app", ask),
       entry("browse", "read signed sites published on Alternet", function () { loadSite("bbs", "", false); })
