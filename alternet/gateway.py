@@ -198,11 +198,6 @@ input{max-width:100%;box-sizing:border-box}
 .menu-item:hover .desc{color:#ddd}
 .foot{margin-top:1.5em;padding-top:.75em;border-top:1px solid #555;font-size:.8em;color:#555}
 .apps{border:1px solid currentColor;padding:.4em 1em;margin:1em 0}.apps ul{margin:.3em 0}
-/* Pixel screen: a fine white grid, both ways. It is invisible on the white background and cuts the dark
-parts (text, lines, highlight bars) into small square pixels. */
-body::after{content:"";position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:30;
-background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(255,255,255,.34) 2px,rgba(255,255,255,.34) 3px),
-repeating-linear-gradient(to right,transparent 0,transparent 2px,rgba(255,255,255,.34) 2px,rgba(255,255,255,.34) 3px)}
 """
 
 

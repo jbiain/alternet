@@ -19,11 +19,6 @@ PAGE = """<!doctype html><html><head><meta charset='utf-8'><meta name='viewport'
 #term{touch-action:none}
 #keys{display:none;position:fixed;left:0;right:0;bottom:0;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;background:#eee;z-index:10}
 #keys button{background:#fff;color:#000;border:1px solid #555;font:inherit;padding:.6em 0;touch-action:manipulation}#keys button.on{background:#000;color:#fff}
-/* Pixel screen: a fine white grid, both ways. It is invisible on the white background and cuts the dark
-parts (text, lines, highlight bars) into small square pixels. */
-body::after{content:"";position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:30;
-background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(255,255,255,.34) 2px,rgba(255,255,255,.34) 3px),
-repeating-linear-gradient(to right,transparent 0,transparent 2px,rgba(255,255,255,.34) 2px,rgba(255,255,255,.34) 3px)}
 </style></head><body>
 <div id='bar'><span id='status'></span></div>
 <div id='screen'><div id='term'></div></div>
