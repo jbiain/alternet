@@ -25,19 +25,19 @@
   if (HARDWARE.length) PAGES.hardware = HARDWARE;
   function entry(label, desc, run, head) { return {label: label, desc: desc, run: run, head: head}; }
   function link(url) { return function () { location.href = url; }; }
-  var software = apps.map(function (a) { return entry(a.name, a.desc, function () { connect(a.address); }); });
-  if (software.length) software[0].head = "Alternet - try it here";
+  var software = [
+    entry("browse", "sites and apps people have published on Alternet", link("/bbs"), "Alternet - the network behind this gate"),
+    SITE.lab ? entry("browser lab", "a whole Linux computer in this page, on the network", link("/lab/")) : null,
+    entry("open an address...", "type a name or address to visit it", function () { mode = "input"; typed = ""; draw(); term.focus(); })
+  ].concat(apps.map(function (a, i) { return entry(a.name, a.desc, function () { connect(a.address); }, i ? undefined : "Try an app now"); }));
   software.push(
-    entry("open an address...", "a name, ADDRESS, ADDRESS/APP or SITE@ADDRESS", function () { mode = "input"; typed = ""; draw(); term.focus(); }),
-    entry("known sites", "the BBS and site directory", link("/bbs")),
-    SITE.lab ? entry("browser lab", "a Linux computer in this page, joined to the network", link("/lab/")) : null,
-    entry("source on GitHub", GITHUB.replace("https://", ""), link(GITHUB), "Alternet - open source"),
-    entry("run your own node", "curl -fsSL " + location.origin + "/install.sh | sh", function () { note = "Run this in a terminal:  curl -fsSL " + location.origin + "/install.sh | sh"; draw(); }),
+    entry("get Alternet", "install it on your own computer", function () { note = "Run this in a terminal:  curl -fsSL " + location.origin + "/install.sh | sh"; draw(); }, "Join in"),
+    entry("source on GitHub", GITHUB.replace("https://", ""), link(GITHUB)),
     entry("for AI agents", "plain-text description", link("/llms.txt")),
     entry("< back", "", function () { go("home"); }, " "));
   software = software.filter(Boolean);
   var MENUS = {
-    home: [entry("software", SITE.software_blurb || "", function () { go("software"); })],
+    home: [entry("Alternet", "the other internet: browse it, try it, join it", function () { go("software"); })],
     software: software
   };
   if (PAGES.hardware) MENUS.home.push(entry("hardware", SITE.hardware_blurb || "", function () { go("hardware"); }));
@@ -77,7 +77,7 @@
     function text(t, style) { wrap(t, inner - 4).forEach(function (l) { line("  " + l, style); }); }
     var bar = new Array(inner + 1).join("\u2500");
     row(" \u250c" + bar + "\u2510");
-    text(view === "home" ? NAME : NAME + "  /  " + view.toUpperCase(), "\x1b[1m");
+    text(view === "home" ? NAME : NAME + "  /  " + (view === "software" ? "ALTERNET" : view.toUpperCase()), "\x1b[1m");
     if (view === "home" && SITE.tagline) text(SITE.tagline);
     row(" \u251c" + bar + "\u2524");
     if (note) { line(""); text(note, "\x1b[1m"); }
