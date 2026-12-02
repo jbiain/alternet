@@ -38,10 +38,10 @@
     entry("< back", "", function () { go("home"); }, " "));
   var MENUS = {
     home: [
-      entry("search or open...", "a site name or address, or an app", ask, "Alternet, the other internet. Try it:"),
-      entry("browse", "read sites published on Alternet, right here", function () { loadSite("bbs", "", false); }),
-      SITE.lab ? entry("browser lab", "a Linux computer inside this page, on the network", link("/lab/")) : null,
-      entry("apps and more", "chat, files, install, source", function () { go("software"); })
+      SITE.lab ? entry("browser lab", "a Linux computer in this tab: desktop browser, about 40 MB to start", link("/lab/"), "Try it now. Nothing to install.") : null,
+      entry("sandboxed apps", "chat, files and more, running on this gate", function () { go("software"); }, SITE.lab ? undefined : "Try it now. Nothing to install."),
+      entry("search or open...", "a site name or address, or an app", ask),
+      entry("browse", "read signed sites published on Alternet", function () { loadSite("bbs", "", false); })
     ],
     software: software
   };

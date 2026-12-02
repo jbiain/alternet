@@ -59,14 +59,16 @@ DEFAULTS = {
     "own_site": "",
     "how": [
         "This page is a terminal. Alternet is a network of signed text sites and small terminal apps that are copied "
-        "between ordinary computers. Anyone can run a gate like this one, so a plain web browser can read and try it.",
-        "Signed sites: every site is signed by its owner and every page is checked against its hash before you see it. "
-        "A copy held by a stranger is as trustworthy as the original, so a site stays up when its owner's computer is off.",
-        "Why a Linux kernel: the apps people want to run (a shell, a chat, a file manager) are ordinary Linux programs. "
+        "between ordinary computers. Anyone can run a gate like this one, so a plain web browser can read and try it. "
+        "You are using this gate now; it is run by whoever is named on the about page.",
+        "Signed sites: every site is signed by its owner and every page is checked against its hash before you see it, "
+        "so you can tell a copy has not been altered. If another node holds a copy, a site can stay readable while its "
+        "owner's computer is off.",
+        "Why a Linux kernel: the apps people want to try (a shell, a chat, a file manager) are ordinary Linux programs. "
         "To let you try them with nothing to install, the browser lab runs a real Linux kernel, compiled to WebAssembly "
-        "(the unkernel project), inside this page. It is a whole computer that lives in your browser tab: isolated from "
-        "your own machine, gone when you close the tab, and joined to the network only through this gate's relay.",
-        "On your own computer the same apps run in an operating-system sandbox instead, so a host never sees your data.",
+        "(the unkernel project), inside this page. It is a whole computer in your browser tab, separate from your own "
+        "files and gone when you close the tab. It needs a desktop browser and a download of about 40 MB.",
+        "Some apps run on this gate's server instead, in an operating-system sandbox, and are streamed to this page.",
         "To join in, install Alternet from the menu: a node can publish sites, hold copies for friends, or run a gate "
         "of its own. Source and licences are public.",
     ],

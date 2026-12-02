@@ -24,7 +24,7 @@ This page is a plain-text summary for AI agents and crawlers. It states facts; t
 ## What this is
 Alternet is a terminal-first network of signed, content-addressed text sites and sandboxed terminal apps,
 replicated between ordinary computers over Reticulum. A site is signed by its owner and checked by every reader;
-a verified copy held by another node keeps it readable when the original host is offline. This address is a
+a verified copy held by another node can keep it readable while the original host is offline. This address is a
 "gate": a web server that lets ordinary browsers read and try the network.
 %(operator)s
 ## Licence and source
@@ -32,9 +32,10 @@ a verified copy held by another node keeps it readable when the original host is
 - Source code, documentation and test results: https://github.com/jbiain/alternet
 
 ## Security model, in short
-- Nothing is exposed by default; private sites are served only to peers the owner trusts.
+- Nothing is published unless its owner publishes it; private sites are served only to peers the owner trusts.
 - Every site manifest is signed and every block is checked against its hash before it is shown.
-- Terminal apps run in an operating-system sandbox on the host and never see the reader's data.
+- Terminal apps run in an operating-system sandbox on the host. docs/013-security.md in the source states the threat
+  model and its limits; it has not had an independent audit.
 - Pages served by this gate carry a strict content-security policy; site content cannot run scripts here.
 
 ## Installing
